@@ -120,8 +120,6 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
     return () => { live = false; };
   }, [key, period, retry, revision]);
 
-  const heroLabel = 'YOUR LISTENING';
-
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
@@ -143,10 +141,12 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
 
       {error ? <View style={styles.messageCard}><Text style={styles.messageTitle}>Could not load your listening history.</Text><Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View> : !summary || loadedKey !== `${period}:${key}` ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.loadingText}>Loading your Wrapped...</Text></View> : <>
         <View style={styles.hero}>
-          <Text style={styles.heroEyebrow}>{heroLabel}</Text>
-          <Text style={styles.heroStats}>{summary.totalPlays} plays · {summary.songCount} songs · {summary.artistCount} artists</Text>
+          <View style={styles.heroStats}>
+            <Text style={styles.heroStat}>{summary.totalPlays} plays</Text>
+            <Text style={styles.heroStat}>{summary.songCount} songs</Text>
+            <Text style={styles.heroStat}>{summary.artistCount} artists</Text>
+          </View>
           <Text style={styles.heroDuration}>{durationLabel(summary.listenedMs)}</Text>
-          <Text style={styles.heroCaption}>OF MUSIC LISTENED</Text>
           <Text style={styles.heroArtistLabel}>TOP ARTIST</Text>
           <Text style={styles.heroArtist} numberOfLines={2}>{summary.artists[0]?.name ?? 'Your first artist awaits'}</Text>
           <Text style={styles.heroArtistMetric}>{summary.artists[0] && summary.listenedMs ? `${Math.round(summary.artists[0].listenedMs / summary.listenedMs * 100)}% · ${durationLabel(summary.artists[0].listenedMs)}` : 'Start listening'}</Text>
@@ -215,14 +215,14 @@ const styles = StyleSheet.create({
   messageCard: { borderColor: '#000000', borderWidth: 1, padding: 20 },
   messageTitle: { color: '#000000', fontSize: 15, fontWeight: '700' },
   retryText: { color: '#000000', fontSize: 11, fontWeight: '700', marginTop: 15 },
-  hero: { backgroundColor: '#000000', minHeight: 220, padding: 23, position: 'relative' },
+  hero: { backgroundColor: '#000000', minHeight: 190, padding: 18, position: 'relative' },
   heroEyebrow: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
-  heroStats: { color: '#CCCCCC', fontSize: 10, lineHeight: 14, position: 'absolute', right: 23, textAlign: 'right', top: 23 },
-  heroDuration: { color: '#FFFFFF', fontSize: 48, fontWeight: '700', letterSpacing: -2, marginTop: 24 },
-  heroCaption: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 1, marginTop: 6 },
+  heroStats: { position: 'absolute', right: 18, top: 16 },
+  heroStat: { color: '#CCCCCC', fontSize: 13, lineHeight: 22, textAlign: 'right' },
+  heroDuration: { color: '#FFFFFF', fontSize: 48, fontWeight: '700', letterSpacing: -2, marginTop: 4 },
   heroNote: { color: '#CCCCCC', fontSize: 11, lineHeight: 16, marginTop: 20 },
   winners: { gap: 10, marginTop: 10 },
-  heroArtistLabel: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, marginTop: 25 },
+  heroArtistLabel: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, marginTop: 16 },
   heroArtist: { color: '#FFFFFF', fontSize: 25, fontWeight: '700', lineHeight: 30, marginTop: 8 },
   heroArtistMetric: { color: '#CCCCCC', fontSize: 13, marginTop: 7 },
   rankingSection: { marginTop: 30 },
