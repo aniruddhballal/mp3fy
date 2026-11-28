@@ -52,7 +52,7 @@ export function CustomPlaylistScreen({ playlist, tracks, artworkCache, onRename,
       </View>
     </View>
     <View style={styles.playlistTitleRule} />
-    {editing ? <TextInput accessibilityLabel="Search songs to add" value={search} onChangeText={setSearch} placeholder="Search library songs" style={styles.search} /> : null}
+    {editing ? <TextInput accessibilityLabel="Search songs to add" cursorColor="#000000" selectionColor="#000000" value={search} onChangeText={setSearch} placeholder="Search library songs" style={styles.search} /> : null}
     {editing ? <Text style={styles.preferenceHeading}>ADD FROM LIBRARY</Text> : null}
   </View>;
 

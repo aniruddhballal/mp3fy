@@ -34,7 +34,7 @@ export const SongsScreen = memo(function SongsScreen({ folder, tracks, currentTr
       <ScreenHeader right={<View style={styles.headerActions}><Text style={styles.count}>{tracks.length} TRACKS</Text><View style={styles.playerHeaderButtons}>{currentTrack ? <QueueButton onPress={onOpenQueue} /> : null}</View></View>} />
       <View style={styles.folderPageHeading}>
         <View style={styles.pageHeading}><Text numberOfLines={2} style={styles.screenTitle}>{folder.name}</Text></View>
-        <TextInput accessibilityLabel="Search songs in folder" onChangeText={setSearch} placeholder="Search songs" placeholderTextColor="#666666" style={[styles.search, styles.folderSearch]} value={search} />
+        <TextInput accessibilityLabel="Search songs in folder" cursorColor="#000000" selectionColor="#000000" onChangeText={setSearch} placeholder="Search songs" placeholderTextColor="#666666" style={[styles.search, styles.folderSearch]} value={search} />
         <View style={styles.folderPageArtwork}><FolderArtwork grid uri={folder.imageUri} /></View>
       </View>
       <View style={styles.folderPageRule} />
