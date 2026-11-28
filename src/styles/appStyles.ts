@@ -17,6 +17,8 @@ export const styles = StyleSheet.create({
   pageHeading: { paddingTop: 20 },
   folderPageHeading: { justifyContent: 'space-between', minHeight: 132, paddingRight: 132, position: 'relative' },
   folderPageArtwork: { height: 120, position: 'absolute', right: 0, top: 5, width: 120 },
+  folderSearch: { borderBottomWidth: 0 },
+  folderPageRule: { backgroundColor: '#000000', height: 1, marginTop: 4 },
   screenTitle: { color: '#000000', fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
   helperText: { color: '#555555', fontSize: 12, lineHeight: 18, marginTop: 14 },
   button: { alignItems: 'center', backgroundColor: '#000000', height: 48, justifyContent: 'center', minWidth: 112, paddingHorizontal: 14 },
