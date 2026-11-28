@@ -15,6 +15,7 @@ test('a filtered song remains tappable while the search keyboard is open', () =>
     if (id === 'react') return { memo: (component) => component, useMemo: (fn) => fn(), useState: () => ['needle', () => {}] };
     if (id === 'react-native') return native;
     if (id === '../services/trackMetadata') return { fallbackMetadata: (track) => ({ title: track.name, artist: '' }) };
+    if (id === '../components/SongThumbnail') return { SongThumbnail: 'SongThumbnail' };
     if (id === '../styles/appStyles') return { styles: {} };
     return {};
   };
@@ -26,6 +27,8 @@ test('a filtered song remains tappable while the search keyboard is open', () =>
   assert.equal(list.props.keyboardShouldPersistTaps, 'handled');
   assert.equal(list.props.data.length, 1);
   const row = list.props.renderItem({ item: list.props.data[0] });
+  assert.equal(row.props.children[0].props.children.type, 'SongThumbnail');
+  assert.equal(row.props.children[0].props.children.props.size, 38);
   row.props.onPress();
   assert.equal(selected[0], target);
 });

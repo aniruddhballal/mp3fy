@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { ActionButton, ScreenHeader } from '../components/AppPrimitives';
 import { DraggableSongList } from '../components/DraggableSongList';
+import { SongThumbnail } from '../components/SongThumbnail';
 import { fallbackMetadata } from '../services/trackMetadata';
 import { styles } from '../styles/appStyles';
 import type { CustomPlaylist, Track } from '../types/domain';
@@ -10,6 +11,7 @@ import type { CustomPlaylist, Track } from '../types/domain';
 type Props = {
   playlist: CustomPlaylist;
   tracks: Track[];
+  artworkCache: Map<string, string | null>;
   onRename: (name: string) => void;
   onPickImage: () => void;
   onAdd: (uri: string) => void;
@@ -19,7 +21,7 @@ type Props = {
   onPlay: (index: number) => void;
 };
 
-export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, onAdd, onRemove, onMove, onDelete, onPlay }: Props) {
+export function CustomPlaylistScreen({ playlist, tracks, artworkCache, onRename, onPickImage, onAdd, onRemove, onMove, onDelete, onPlay }: Props) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(playlist.name);
   const [search, setSearch] = useState('');
@@ -58,7 +60,7 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
 
   return <View style={styles.screen}>
     <ScreenHeader />
-    {editing ? <FlatList data={available} keyExtractor={(track) => track.uri} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent} ListHeaderComponent={header} renderItem={({ item: track }) => { const metadata = fallbackMetadata(track); return <View style={styles.trackRow}><Pressable style={styles.trackCopy} onPress={() => onAdd(track.uri)}><Text numberOfLines={1} style={styles.trackName}>{metadata.title}</Text><Text numberOfLines={1} style={styles.trackArtist}>{metadata.artist || track.folderName}</Text></Pressable><Pressable accessibilityLabel="Add song to playlist" onPress={() => onAdd(track.uri)}><Text style={styles.playlistActionText}>+</Text></Pressable></View>; }} />
-      : <DraggableSongList rows={selectedRows} onMove={onMove} onRemove={onRemove} onPressRow={(index) => { if (byUri.has(playlist.trackUris[index])) onPlay(index); }} removeFrom="playlist" dragHint="Drag to move this song in the playlist" header={header} footer={footer} empty={<Text style={styles.helperText}>No songs yet. Tap Edit Songs to add some.</Text>} style={styles.playlistSongList} contentContainerStyle={styles.listContent} />}
+    {editing ? <FlatList data={available} keyExtractor={(track) => track.uri} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent} ListHeaderComponent={header} renderItem={({ item: track }) => { const metadata = fallbackMetadata(track); return <View style={styles.trackRow}><View style={styles.trackArtwork}><SongThumbnail track={track} cache={artworkCache} size={38} /></View><Pressable style={styles.trackCopy} onPress={() => onAdd(track.uri)}><Text numberOfLines={1} style={styles.trackName}>{metadata.title}</Text><Text numberOfLines={1} style={styles.trackArtist}>{metadata.artist || track.folderName}</Text></Pressable><Pressable accessibilityLabel="Add song to playlist" onPress={() => onAdd(track.uri)}><Text style={styles.playlistActionText}>+</Text></Pressable></View>; }} />
+      : <DraggableSongList rows={selectedRows} onMove={onMove} onRemove={onRemove} onPressRow={(index) => { if (byUri.has(playlist.trackUris[index])) onPlay(index); }} renderLeading={(row) => { const track = byUri.get(row.uri); return track ? <SongThumbnail track={track} cache={artworkCache} size={44} /> : <View style={styles.missingSongArtwork} />; }} removeFrom="playlist" dragHint="Drag to move this song in the playlist" header={header} footer={footer} empty={<Text style={styles.helperText}>No songs yet. Tap Edit Songs to add some.</Text>} style={styles.playlistSongList} contentContainerStyle={styles.listContent} />}
   </View>;
 }

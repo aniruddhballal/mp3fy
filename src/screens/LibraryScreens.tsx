@@ -6,6 +6,7 @@ import type { CustomPlaylist, Folder, Track, TrackMetadata } from '../types/doma
 import { AlbumArt, FolderArtwork, MarqueeText, QueueButton, ScreenHeader, WrappedButton } from '../components/AppPrimitives';
 import { styles } from '../styles/appStyles';
 import { PlayingBars } from '../components/PlayingBars';
+import { SongThumbnail } from '../components/SongThumbnail';
 
 export const FoldersScreen = memo(function FoldersScreen({ folders, playlists, tracksCount, hasQueue, isScanning, scanningFolderUris, notice, onAddFolder, onCreatePlaylist, onOpenPlaylist, onOpenFolder, onLongPressFolder, onOpenWrapped, onOpenQueue }: { folders: { folder: Folder; count: number }[]; playlists: CustomPlaylist[]; tracksCount: number; hasQueue: boolean; isScanning: boolean; scanningFolderUris: ReadonlySet<string>; notice: string; onAddFolder: () => void; onCreatePlaylist: () => void; onOpenPlaylist: (id: string) => void; onOpenFolder: (folder: Folder) => void; onLongPressFolder: (folder: Folder) => void; onOpenWrapped: () => void; onOpenQueue: () => void }) {
   return (
@@ -16,7 +17,7 @@ export const FoldersScreen = memo(function FoldersScreen({ folders, playlists, t
   );
 });
 
-export const SongsScreen = memo(function SongsScreen({ folder, tracks, currentTrack, currentMetadata, metadataCache, isScanning, playing, onPlayTrack, onOpenQueue }: { folder: Folder; tracks: Track[]; currentTrack: Track | null; currentMetadata: TrackMetadata | null; metadataCache: ReadonlyMap<string, TrackMetadata>; isScanning: boolean; playing: boolean; onPlayTrack: (track: Track) => void; onOpenQueue: () => void }) {
+export const SongsScreen = memo(function SongsScreen({ folder, tracks, currentTrack, currentMetadata, metadataCache, artworkCache, isScanning, playing, onPlayTrack, onOpenQueue }: { folder: Folder; tracks: Track[]; currentTrack: Track | null; currentMetadata: TrackMetadata | null; metadataCache: ReadonlyMap<string, TrackMetadata>; artworkCache: Map<string, string | null>; isScanning: boolean; playing: boolean; onPlayTrack: (track: Track) => void; onOpenQueue: () => void }) {
   const [search, setSearch] = useState('');
   const visibleTracks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -35,7 +36,7 @@ export const SongsScreen = memo(function SongsScreen({ folder, tracks, currentTr
       <TextInput accessibilityLabel="Search songs in folder" onChangeText={setSearch} placeholder="Search songs" placeholderTextColor="#666666" style={styles.search} value={search} />
       {isScanning ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.notice}>Scanning folder.</Text></View> : visibleTracks.length ? <FlatList data={visibleTracks} keyboardShouldPersistTaps="handled" keyExtractor={({ track }) => track.uri} initialNumToRender={16} maxToRenderPerBatch={12} removeClippedSubviews windowSize={7} renderItem={({ item: { track, metadata } }) => {
         const isPlaying = currentTrack?.uri === track.uri;
-        return <Pressable onPress={() => onPlayTrack(track)} style={({ pressed }) => [styles.trackRow, isPlaying && styles.activeTrackRow, pressed && styles.pressed]}><View style={styles.trackIndicator} /><View style={styles.trackCopy}>{isPlaying ? <MarqueeText style={styles.trackNameViewport} text={metadata.title} textStyle={styles.trackName} fadeColor="#F2F2F2" fadeTransparentColor="rgba(242,242,242,0)" /> : <Text ellipsizeMode="tail" numberOfLines={1} style={styles.trackName}>{metadata.title}</Text>}{metadata.artist ? <Text ellipsizeMode="tail" numberOfLines={1} style={styles.trackArtist}>{metadata.artist}</Text> : null}</View>{isPlaying ? <PlayingBars playing={playing} compact /> : null}</Pressable>;
+        return <Pressable onPress={() => onPlayTrack(track)} style={({ pressed }) => [styles.trackRow, isPlaying && styles.activeTrackRow, pressed && styles.pressed]}><View style={styles.trackArtwork}><SongThumbnail track={track} cache={artworkCache} size={38} /></View><View style={styles.trackCopy}>{isPlaying ? <MarqueeText style={styles.trackNameViewport} text={metadata.title} textStyle={styles.trackName} fadeColor="#F2F2F2" fadeTransparentColor="rgba(242,242,242,0)" /> : <Text ellipsizeMode="tail" numberOfLines={1} style={styles.trackName}>{metadata.title}</Text>}{metadata.artist ? <Text ellipsizeMode="tail" numberOfLines={1} style={styles.trackArtist}>{metadata.artist}</Text> : null}</View>{isPlaying ? <PlayingBars playing={playing} compact /> : null}</Pressable>;
       }} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false} /> : <View style={styles.emptyState}><View style={styles.rule} /><Text style={styles.title}>No MP3 files</Text><Text style={styles.description}>This folder does not currently contain any MP3 files.</Text></View>}
     </View>
   );

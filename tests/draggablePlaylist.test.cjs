@@ -18,6 +18,7 @@ function loadScreen(file, initialState) {
     if (id === 'react') return { memo: (component) => component, useMemo: (fn) => fn(), useState: () => [initialState[stateIndex++], () => {}] };
     if (id === 'react-native') return native;
     if (id === '../components/DraggableSongList') return { DraggableSongList };
+    if (id === '../components/SongThumbnail') return { SongThumbnail: 'SongThumbnail' };
     if (id === '../services/trackMetadata') return { fallbackMetadata: (track) => ({ title: track.name, artist: track.folderName }) };
     if (id === '../styles/appStyles') return { styles: {} };
     if (id === '../config/appVersion') return { APP_VERSION: 'test' };
@@ -37,10 +38,14 @@ test('custom playlist rows use the queue drag controls while keeping original so
   const moved = [];
   const removed = [];
   const played = [];
-  const tree = CustomPlaylistScreen({ playlist, tracks, onRename() {}, onPickImage() {}, onAdd() {}, onRemove: (uri) => removed.push(uri), onMove: (from, to) => moved.push([from, to]), onDelete() {}, onPlay: (index) => played.push(index) });
+  const tree = CustomPlaylistScreen({ playlist, tracks, artworkCache: new Map(), onRename() {}, onPickImage() {}, onAdd() {}, onRemove: (uri) => removed.push(uri), onMove: (from, to) => moved.push([from, to]), onDelete() {}, onPlay: (index) => played.push(index) });
   const list = tree.props.children[1];
   assert.equal(list.type, DraggableSongList);
   assert.deepEqual(Array.from(list.props.rows, (row) => row.uri), playlist.trackUris);
+  const artwork = list.props.renderLeading(list.props.rows[0]);
+  assert.equal(artwork.type, 'SongThumbnail');
+  assert.equal(artwork.props.track, tracks[1]);
+  assert.equal(artwork.props.size, 44);
   list.props.onMove(1, 0);
   list.props.onRemove('folder-b/song-b.mp3');
   list.props.onPressRow(0);
