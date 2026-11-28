@@ -41,13 +41,14 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
         <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
       </View>
       <View style={styles.playlistHeaderRight}>
-        <Text style={styles.playlistSongCount}>{playlist.trackUris.length} SONGS</Text>
         <View style={styles.playlistActions}>
           <ActionButton label={editing ? 'DONE' : 'EDIT SONGS'} onPress={() => setEditing(!editing)} secondary />
           {playlist.trackUris.length ? <ActionButton label="PLAY" onPress={() => onPlay(0)} /> : null}
         </View>
+        <Text style={styles.playlistSongCount}>{playlist.trackUris.length} SONGS</Text>
       </View>
     </View>
+    <View style={styles.playlistTitleRule} />
     {editing ? <TextInput accessibilityLabel="Search songs to add" value={search} onChangeText={setSearch} placeholder="Search library songs" style={styles.search} /> : null}
     {editing ? <Text style={styles.preferenceHeading}>ADD FROM LIBRARY</Text> : null}
   </View>;
