@@ -17,6 +17,7 @@ test('thumbnail requests share work and read at most two MP3s concurrently', asy
     require: (id) => {
       if (id === './trackMetadata') return {
         fallbackMetadata: () => ({}),
+        getCachedArtwork: (uri) => uri === 'cached' ? 'file:///cached.jpg' : null,
         loadEmbeddedTrackDetails: (uri) => {
           started.push(uri);
           return new Promise((resolve) => resolveRead.set(uri, resolve));
@@ -51,5 +52,7 @@ test('thumbnail requests share work and read at most two MP3s concurrently', asy
   assert.equal(await second, null);
   assert.equal(await third, 'art:c');
   assert.equal(await exported.loadSongThumbnail({ uri: 'a' }, cache), 'art:a');
+  assert.deepEqual(started, ['a', 'b', 'c']);
+  assert.equal(await exported.loadSongThumbnail({ uri: 'cached' }, cache), 'file:///cached.jpg');
   assert.deepEqual(started, ['a', 'b', 'c']);
 });

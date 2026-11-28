@@ -31,3 +31,25 @@ test('embedded artwork is cached as its original bytes alongside ID3 metadata', 
   await exports.materializeArtwork(details.artwork, 'song');
   assert.deepEqual(written, image);
 });
+
+test('cached artwork can be found without opening the MP3 again', async () => {
+  const files = new Set();
+  let opened = false;
+  class File {
+    constructor(...parts) { this.uri = parts.join('/'); }
+    get exists() { return files.has(this.uri); }
+    create() { files.add(this.uri); }
+    write() {}
+    open() { opened = true; throw new Error('MP3 should not be opened'); }
+  }
+  const exports = {};
+  new Function('require', 'exports', javascript)((id) => {
+    if (id === 'expo-file-system') return { File, Directory: class {}, Paths: { cache: 'cache' } };
+    if (id.includes('playbackOrder')) return { titleAndArtistFromFilename: () => ({ title: 'fallback', artist: '' }) };
+    throw new Error(id);
+  }, exports);
+  assert.equal(exports.getCachedArtwork('song'), null);
+  const uri = await exports.materializeArtwork({ mime: 'image/jpeg', bytes: new Uint8Array() }, 'song');
+  assert.equal(exports.getCachedArtwork('song'), uri);
+  assert.equal(opened, false);
+});

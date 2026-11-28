@@ -1,5 +1,5 @@
 import type { Track } from '../types/domain';
-import { fallbackMetadata, loadEmbeddedTrackDetails, materializeArtwork, rememberCacheValue } from './trackMetadata';
+import { fallbackMetadata, getCachedArtwork, loadEmbeddedTrackDetails, materializeArtwork, rememberCacheValue } from './trackMetadata';
 
 const MAX_MEMORY_ARTWORK_ENTRIES = 32;
 const MAX_CONCURRENT_READS = 2;
@@ -20,6 +20,11 @@ export function loadSongThumbnail(track: Track, cache: Map<string, string | null
   if (cache.has(track.uri)) return Promise.resolve(cache.get(track.uri) ?? null);
   const existing = pending.get(track.uri);
   if (existing) return existing;
+  const cachedArtwork = getCachedArtwork(track.uri);
+  if (cachedArtwork) {
+    rememberCacheValue(cache, track.uri, cachedArtwork, MAX_MEMORY_ARTWORK_ENTRIES);
+    return Promise.resolve(cachedArtwork);
+  }
 
   const request = new Promise<string | null>((resolve) => {
     jobs.push(() => {
@@ -29,8 +34,11 @@ export function loadSongThumbnail(track: Track, cache: Map<string, string | null
             resolve(cache.get(track.uri) ?? null);
             return;
           }
-          const details = await loadEmbeddedTrackDetails(track.uri, fallbackMetadata(track));
-          const uri = details.artwork ? await materializeArtwork(details.artwork, track.uri) : null;
+          let uri = getCachedArtwork(track.uri);
+          if (!uri) {
+            const details = await loadEmbeddedTrackDetails(track.uri, fallbackMetadata(track));
+            uri = details.artwork ? await materializeArtwork(details.artwork, track.uri) : null;
+          }
           rememberCacheValue(cache, track.uri, uri, MAX_MEMORY_ARTWORK_ENTRIES);
           resolve(uri);
         } catch {

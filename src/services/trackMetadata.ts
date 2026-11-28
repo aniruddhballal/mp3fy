@@ -68,6 +68,19 @@ function artworkCacheKey(uri: string): string {
   return Math.abs(hash).toString(16);
 }
 
+export function getCachedArtwork(trackUri: string): string | null {
+  try {
+    const key = artworkCacheKey(trackUri);
+    for (const extension of ['jpeg', 'jpg', 'png', 'webp', 'gif']) {
+      const file = new File(Paths.cache, 'mp3fy-artwork', `${key}.${extension}`);
+      if (file.exists) return file.uri;
+    }
+  } catch {
+    // A missing or unavailable cache should fall back to the MP3 artwork.
+  }
+  return null;
+}
+
 export async function materializeArtwork(artwork: EmbeddedArtwork, trackUri: string): Promise<string | null> {
   try {
     const extension = artwork.mime.split('/')[1] || 'jpg';
