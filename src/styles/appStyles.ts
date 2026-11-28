@@ -131,6 +131,7 @@ export const styles = StyleSheet.create({
   marqueeMeasure: { left: 0, opacity: 0, position: 'absolute', top: 0, width: 10000 },
   marqueeText: { flexShrink: 0 },
   preferenceHeading: { color: '#555555', fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 24 },
+  folderSectionHeading: { marginBottom: 14 },
   preferenceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
   modalBackdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)', flex: 1, justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: '#FFFFFF', borderColor: '#000000', borderWidth: 1, padding: 20, width: '100%' },
