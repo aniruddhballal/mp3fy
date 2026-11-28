@@ -1,109 +1,20 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { APP_VERSION } from '../config/appVersion';
 import { PlayingBars } from '../components/PlayingBars';
+import { DraggableSongList, type DraggableSongRow } from '../components/DraggableSongList';
 
-export type QueueRow = { uri: string; title: string; artist: string };
-
-const ROW_HEIGHT = 68;
-const EDGE_SIZE = 64;
-
-function DragHandle({ index, title, onStart, onMove, onEnd, onCancel, onMoveBy }: { index: number; title: string; onStart: (index: number, pageY: number) => void; onMove: (dy: number, pageY: number) => void; onEnd: () => void; onCancel: () => void; onMoveBy: (from: number, to: number) => void }) {
-  const responder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: (event) => onStart(index, event.nativeEvent.pageY),
-    onPanResponderMove: (_, gesture) => onMove(gesture.dy, gesture.moveY),
-    onPanResponderRelease: onEnd,
-    onPanResponderTerminate: onCancel,
-    onPanResponderTerminationRequest: () => false,
-  }), [index, onCancel, onEnd, onMove, onStart]);
-  return <View {...responder.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={`Reorder ${title}`} accessibilityHint="Drag to move this song in the queue" accessibilityActions={[{ name: 'decrement', label: 'Move up' }, { name: 'increment', label: 'Move down' }]} onAccessibilityAction={(event) => onMoveBy(index, index + (event.nativeEvent.actionName === 'decrement' ? -1 : 1))} style={styles.dragHandle}><MaterialCommunityIcons name="drag-horizontal-variant" size={24} color="#333333" /></View>;
-}
+export type QueueRow = DraggableSongRow;
 
 export const QueueScreen = memo(function QueueScreen({ current, upcoming, playing, onBack, onMove, onRemove, onClear }: { current: QueueRow; upcoming: QueueRow[]; playing: boolean; onBack: () => void; onMove: (from: number, to: number) => void; onRemove: (uri: string) => void; onClear: () => void }) {
   const [confirmClear, setConfirmClear] = useState(false);
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-  const dragRef = useRef<{ from: number; to: number; startOffset: number; dy: number } | null>(null);
-  const dragOffset = useRef(new Animated.Value(0)).current;
-  const listContainerRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
-  const scrollOffset = useRef(0);
-  const viewportHeight = useRef(0);
-  const contentHeight = useRef(0);
-  const listBounds = useRef({ top: 0, bottom: 0 });
-  const pointerY = useRef(0);
-  const autoScrollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const updateDrag = useCallback((dy: number, pageY: number) => {
-    const active = dragRef.current;
-    if (!active) return;
-    active.dy = dy;
-    pointerY.current = pageY;
-    const displacement = dy + scrollOffset.current - active.startOffset;
-    dragOffset.setValue(displacement);
-    const to = Math.max(0, Math.min(upcoming.length - 1, active.from + Math.round(displacement / ROW_HEIGHT)));
-    if (to !== active.to) {
-      active.to = to;
-      setDrag({ from: active.from, to });
-    }
-  }, [dragOffset, upcoming.length]);
-
-  const stopAutoScroll = useCallback(() => {
-    if (autoScrollTimer.current) clearInterval(autoScrollTimer.current);
-    autoScrollTimer.current = null;
-  }, []);
-
-  const startDrag = useCallback((index: number, pageY: number) => {
-    stopAutoScroll();
-    dragRef.current = { from: index, to: index, startOffset: scrollOffset.current, dy: 0 };
-    pointerY.current = pageY;
-    dragOffset.setValue(0);
-    setDrag({ from: index, to: index });
-    listContainerRef.current?.measureInWindow((_, y, __, height) => { listBounds.current = { top: y, bottom: y + height }; });
-    autoScrollTimer.current = setInterval(() => {
-      const active = dragRef.current;
-      if (!active) return;
-      const { top, bottom } = listBounds.current;
-      if (bottom <= top) return;
-      const direction = pointerY.current < top + EDGE_SIZE ? -1 : pointerY.current > bottom - EDGE_SIZE ? 1 : 0;
-      if (!direction) return;
-      const maxOffset = Math.max(0, contentHeight.current - viewportHeight.current);
-      const nextOffset = Math.max(0, Math.min(maxOffset, scrollOffset.current + direction * 16));
-      if (nextOffset === scrollOffset.current) return;
-      scrollOffset.current = nextOffset;
-      scrollRef.current?.scrollTo({ y: nextOffset, animated: false });
-      updateDrag(active.dy, pointerY.current);
-    }, 40);
-  }, [dragOffset, stopAutoScroll, updateDrag]);
-
-  const endDrag = useCallback(() => {
-    const active = dragRef.current;
-    dragRef.current = null;
-    stopAutoScroll();
-    dragOffset.setValue(0);
-    setDrag(null);
-    if (active && active.from !== active.to) onMove(active.from, active.to);
-  }, [dragOffset, onMove, stopAutoScroll]);
-
-  const cancelDrag = useCallback(() => {
-    dragRef.current = null;
-    stopAutoScroll();
-    dragOffset.setValue(0);
-    setDrag(null);
-  }, [dragOffset, stopAutoScroll]);
-
-  useEffect(() => () => stopAutoScroll(), [stopAutoScroll]);
-  useEffect(() => { if (dragRef.current) cancelDrag(); }, [cancelDrag, current.uri]);
 
   return <View style={styles.screen}>
     <View style={styles.header}><View><Text style={styles.wordmark}>mp3fy</Text><Text style={styles.headerSubtitle}>{APP_VERSION}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close queue" onPress={onBack} style={styles.headerButton}><MaterialCommunityIcons name="close" size={23} color="#000000" /></Pressable></View>
     <View style={styles.currentCard}><PlayingBars playing={playing} /><View style={styles.currentCopy}><Text style={styles.eyebrow}>CURRENT SONG</Text><Text numberOfLines={1} style={styles.currentTitle}>{current.title}</Text>{current.artist ? <Text numberOfLines={1} style={styles.artist}>{current.artist}</Text> : null}</View></View>
     <View style={styles.sectionHeader}><View><Text style={styles.sectionTitle}>UP NEXT</Text><Text style={styles.sectionCount}>{upcoming.length} {upcoming.length === 1 ? 'song' : 'songs'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Clear queue" accessibilityState={{ disabled: upcoming.length === 0 }} disabled={upcoming.length === 0} onPress={() => setConfirmClear(true)}><Text style={[styles.clearText, upcoming.length === 0 && styles.disabledText]}>CLEAR QUEUE</Text></Pressable></View>
-    <View ref={listContainerRef} onLayout={(event) => { viewportHeight.current = event.nativeEvent.layout.height; }} style={styles.list}><ScrollView ref={scrollRef} scrollEnabled={!drag} scrollEventThrottle={16} onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; }} onContentSizeChange={(_, height) => { contentHeight.current = height; }} showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContent}>
-      {upcoming.length ? upcoming.map((item, index) => <Animated.View key={item.uri} style={[styles.queueRow, drag?.to === index && drag.from !== index && styles.dropTarget, drag?.from === index && { backgroundColor: '#FFFFFF', elevation: 8, zIndex: 10, transform: [{ translateY: dragOffset }] }]}><Text style={styles.rowNumber}>{index + 1}</Text><View style={styles.rowCopy}><Text numberOfLines={1} style={styles.rowTitle}>{item.title}</Text>{item.artist ? <Text numberOfLines={1} style={styles.artist}>{item.artist}</Text> : null}</View><Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from queue`} onPress={() => onRemove(item.uri)} style={styles.removeButton}><MaterialCommunityIcons name="close" size={20} color="#555555" /></Pressable><DragHandle index={index} title={item.title} onStart={startDrag} onMove={updateDrag} onEnd={endDrag} onCancel={cancelDrag} onMoveBy={onMove} /></Animated.View>) : <View style={styles.emptyQueue}><Text style={styles.emptyTitle}>Queue is clear</Text><Text style={styles.emptyDetail}>The current song will repeat.</Text></View>}
-    </ScrollView></View>
+    <DraggableSongList rows={upcoming} onMove={onMove} onRemove={onRemove} removeFrom="queue" dragHint="Drag to move this song in the queue" resetKey={current.uri} empty={<View style={styles.emptyQueue}><Text style={styles.emptyTitle}>Queue is clear</Text><Text style={styles.emptyDetail}>The current song will repeat.</Text></View>} />
     <Modal visible={confirmClear} transparent animationType="fade" onRequestClose={() => setConfirmClear(false)}><View style={styles.modalBackdrop}><View style={styles.modalCard}><Text style={styles.modalTitle}>Clear the queue?</Text><Text style={styles.modalDescription}>Only the current song will remain, and repeat one will turn on.</Text><Pressable accessibilityRole="button" onPress={() => { setConfirmClear(false); onClear(); }} style={styles.confirmButton}><Text style={styles.confirmText}>CLEAR QUEUE</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setConfirmClear(false)} style={styles.cancelButton}><Text style={styles.cancelText}>CANCEL</Text></Pressable></View></View></Modal>
   </View>;
 });
@@ -124,15 +35,6 @@ const styles = StyleSheet.create({
   sectionCount: { color: '#666666', fontSize: 11, marginTop: 3 },
   clearText: { color: '#000000', fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textDecorationLine: 'underline' },
   disabledText: { color: '#AAAAAA' },
-  list: { flex: 1, marginTop: 10 },
-  listContent: { paddingBottom: 24 },
-  queueRow: { alignItems: 'center', borderBottomColor: '#DDDDDD', borderBottomWidth: 1, flexDirection: 'row', height: ROW_HEIGHT },
-  dropTarget: { borderTopColor: '#000000', borderTopWidth: 2 },
-  rowNumber: { color: '#777777', fontSize: 11, width: 25 },
-  rowCopy: { flex: 1, minWidth: 0 },
-  rowTitle: { color: '#000000', fontSize: 14, fontWeight: '600' },
-  removeButton: { alignItems: 'center', height: 42, justifyContent: 'center', width: 38 },
-  dragHandle: { alignItems: 'center', height: ROW_HEIGHT, justifyContent: 'center', width: 38 },
   emptyQueue: { alignItems: 'center', paddingTop: 42 },
   emptyTitle: { color: '#000000', fontSize: 18, fontWeight: '700' },
   emptyDetail: { color: '#666666', fontSize: 12, marginTop: 7 },

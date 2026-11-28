@@ -45,7 +45,7 @@ export const styles = StyleSheet.create({
   playlistHeroText: { color: '#555555', fontSize: 12, fontWeight: '700' },
   playlistNameInput: { borderBottomColor: '#000000', borderBottomWidth: 1, color: '#000000', fontSize: 21, fontWeight: '700', marginTop: 8, paddingBottom: 4 },
   playlistActions: { gap: 8, marginTop: 12 },
-  playlistRowActions: { flexDirection: 'row', gap: 14 },
+  playlistSongList: { marginTop: 0 },
   playlistActionText: { color: '#000000', fontSize: 24, paddingHorizontal: 2 },
   playlistFooter: { gap: 10, paddingBottom: 20, paddingTop: 30 },
   listContent: { paddingBottom: 18, paddingTop: 10 },
