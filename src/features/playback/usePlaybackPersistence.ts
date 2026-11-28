@@ -75,6 +75,7 @@ export function usePlaybackPersistence({ player, status, isInitialized, currentT
       mode,
       repeatMode,
       standalone: !folders.some((folder) => folder.uri === currentTrack.folderUri),
+      playlistId: latestPlayback.current?.playlistId,
     };
     latestPlayback.current = playback;
     if (pendingRestorePosition.current === null) savePlayback(playback);

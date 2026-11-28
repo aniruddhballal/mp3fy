@@ -6,7 +6,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Keyboard,
+  Modal,
   StyleSheet,
+  Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
@@ -32,6 +35,10 @@ import { usePlaybackController } from './features/playback/usePlaybackController
 import { useTrackArtwork } from './features/playback/useTrackArtwork';
 import { useAppStartup } from './features/app/useAppStartup';
 import { StartupScreen } from './components/StartupScreen';
+import { CustomPlaylistScreen } from './screens/CustomPlaylistScreen';
+import { useCustomPlaylists } from './features/library/useCustomPlaylists';
+import { movePlaylistSong, playlistTracks as resolvePlaylistTracks } from './features/library/customPlaylistModel';
+import { ActionButton } from './components/AppPrimitives';
 
 const PLAYBACK_STATUS_UPDATE_INTERVAL_MS = 250;
 
@@ -60,6 +67,10 @@ function Mp3fyApp() {
   const [backupSetupMessage, setBackupSetupMessage] = useState('');
   const [notificationsGranted, setNotificationsGranted] = useState(false);
   const [wrappedRevision, setWrappedRevision] = useState(0);
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const { playlists, ready: playlistsReady, create: createPlaylist, update: updatePlaylist, remove: removePlaylist, pickImage } = useCustomPlaylists();
   const { folders, setFolders, tracks, setTracks, isScanning, notice, setNotice, scanningFolderUris, rescan, addFolder, libraryRevision, libraryRefreshTimer } = useLibraryState({ isInitialized });
   const { pendingRestorePosition, latestPlayback, lastSavedPlayback, restoreTimer, shuffleHistory, savePlayback, rememberShuffle } = usePlaybackPersistence({ player, status, isInitialized, currentTrack, folders, queue, mode, repeatMode });
   const lockScreenTrackUri = useRef<string | null>(null);
@@ -162,6 +173,12 @@ function Mp3fyApp() {
     if (!selectedFolder) return [];
     return tracks.filter((track) => track.folderUri === selectedFolder.uri);
   }, [selectedFolder, tracks]);
+  const selectedPlaylist = screen.kind === 'playlist' ? playlists.find((item) => item.id === screen.playlistId) : null;
+  const activePlaylist = playlists.find((item) => item.id === activePlaylistId);
+  const playlistTracks = useMemo(() => {
+    if (!activePlaylist) return [];
+    return resolvePlaylistTracks(activePlaylist.trackUris, tracks);
+  }, [activePlaylist, tracks]);
 
   const upcomingTracks = useMemo(() => currentTrack
     ? upcomingFrom(queue, queue.findIndex((track) => track.uri === currentTrack.uri))
@@ -239,13 +256,16 @@ function Mp3fyApp() {
     setIsLibraryReady,
     setIsInitialized,
     setNotificationsGranted,
+    setActivePlaylistId,
   });
 
-  const { playTrack, addSong, playNext, playPrevious, updateQueuePreference, reorderUpcoming, removeUpcoming, clearUpcoming, togglePlayback, seek, seekToTime, displayedStatus, progress } = usePlaybackController({
+  const { startPlayback, playTrack, addSong, playNext, playPrevious, updateQueuePreference, reorderUpcoming, removeUpcoming, clearUpcoming, togglePlayback, seek, seekToTime, displayedStatus, progress } = usePlaybackController({
     player,
     status,
     folders,
     tracks,
+    customQueueTracks: playlistTracks,
+    activePlaylistId,
     currentTrack,
     queue,
     upcomingTracks,
@@ -274,6 +294,19 @@ function Mp3fyApp() {
     setNotice,
     setScreen,
   });
+
+  const playPlaylist = useCallback((playlistId: string, index: number) => {
+    const playlist = playlists.find((item) => item.id === playlistId);
+    if (!playlist) return;
+    const available = resolvePlaylistTracks(playlist.trackUris, tracks);
+    const selectedUri = playlist.trackUris[index];
+    const selectedIndex = available.findIndex((track) => track.uri === selectedUri);
+    if (selectedIndex < 0) return;
+    setActivePlaylistId(playlistId);
+    setMode('folder');
+    startPlayback(available, selectedIndex, 'all', 'folder', playlistId);
+    setScreen({ kind: 'player', returnTo: 'playlist', playlistId });
+  }, [playlists, setScreen, startPlayback, tracks]);
 
   const removeFolder = useCallback(async (folder: Folder) => {
     setNotice(`Removing ${folder.name}.`);
@@ -308,7 +341,7 @@ function Mp3fyApp() {
     }
   }, [currentTrack, folders, observePlayback, player, savePlayback, screen, tracker]);
 
-  if (!iconsLoaded || !isLibraryReady || !isWrappedBackupReady) {
+  if (!iconsLoaded || !isLibraryReady || !isWrappedBackupReady || !playlistsReady) {
     return (
       <>
         <SystemStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
@@ -329,10 +362,12 @@ function Mp3fyApp() {
         <View style={styles.container}>
           <View style={styles.screen}>
           {selectedFolder ? <View pointerEvents={screen.kind === 'songs' ? 'auto' : 'none'} accessibilityElementsHidden={screen.kind !== 'songs'} importantForAccessibility={screen.kind === 'songs' ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, screen.kind !== 'songs' && { opacity: 0 }]}>
-            <SongsScreen key={selectedFolder.uri} folder={selectedFolder} tracks={selectedFolderTracks} currentTrack={currentTrack} currentMetadata={currentMetadata} metadataCache={metadataCache} isScanning={scanningFolderUris.has(selectedFolder.uri)} playing={screen.kind === 'songs' && status.playing} onPlayTrack={playTrack} onOpenQueue={openQueue} />
+            <SongsScreen key={selectedFolder.uri} folder={selectedFolder} tracks={selectedFolderTracks} currentTrack={currentTrack} currentMetadata={currentMetadata} metadataCache={metadataCache} isScanning={scanningFolderUris.has(selectedFolder.uri)} playing={screen.kind === 'songs' && status.playing} onPlayTrack={(track) => { setActivePlaylistId(null); playTrack(track); }} onOpenQueue={openQueue} />
           </View> : null}
           {screen.kind === 'folders' ? (
-            <FoldersScreen folders={folderCounts} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onAddSong={addSong} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
+            <FoldersScreen folders={folderCounts} playlists={playlists} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onAddSong={() => { setActivePlaylistId(null); void addSong(); }} onCreatePlaylist={() => setCreatingPlaylist(true)} onOpenPlaylist={(playlistId) => setScreen({ kind: 'playlist', playlistId })} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
+          ) : screen.kind === 'playlist' && selectedPlaylist ? (
+            <CustomPlaylistScreen key={selectedPlaylist.id} playlist={selectedPlaylist} tracks={tracks} onRename={(name) => updatePlaylist(selectedPlaylist.id, { name })} onPickImage={() => { void pickImage(selectedPlaylist.id).catch(() => setNotice('Could not use that image.')); }} onAdd={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: [...selectedPlaylist.trackUris, uri] })} onRemove={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: selectedPlaylist.trackUris.filter((item) => item !== uri) })} onMove={(from, to) => updatePlaylist(selectedPlaylist.id, { trackUris: movePlaylistSong(selectedPlaylist.trackUris, from, to) })} onDelete={() => { removePlaylist(selectedPlaylist.id); setScreen({ kind: 'folders' }); }} onPlay={(index) => playPlaylist(selectedPlaylist.id, index)} />
           ) : screen.kind === 'songs' ? null : screen.kind === 'wrapped' ? (
             <WrappedScreen revision={wrappedRevision} tracks={tracks} onBack={closeWrapped} onSaveBackup={saveWrappedBackup} />
           ) : screen.kind === 'queue' && queueCurrentRow ? (
@@ -355,6 +390,7 @@ function Mp3fyApp() {
         onRemoveFolder={removeFolder}
         onCloseConfirmation={() => setFolderToConfirm(null)}
       />
+      <Modal transparent visible={creatingPlaylist} animationType="fade" onRequestClose={() => setCreatingPlaylist(false)}><View style={styles.modalBackdrop}><View style={styles.modalCard}><Text style={styles.modalTitle}>New playlist</Text><TextInput autoFocus accessibilityLabel="New playlist name" placeholder="Playlist name" value={newPlaylistName} onChangeText={setNewPlaylistName} style={styles.search} /><ActionButton label="CREATE" onPress={() => { if (!newPlaylistName.trim()) return; const id = createPlaylist(newPlaylistName); setNewPlaylistName(''); setCreatingPlaylist(false); setScreen({ kind: 'playlist', playlistId: id }); }} /><ActionButton label="CANCEL" secondary onPress={() => setCreatingPlaylist(false)} /></View></View></Modal>
     </>
   );
 }

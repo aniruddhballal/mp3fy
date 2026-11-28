@@ -31,6 +31,8 @@ type UsePlaybackControllerOptions = {
   status: AudioPlaylistStatus;
   folders: Folder[];
   tracks: Track[];
+  customQueueTracks?: Track[];
+  activePlaylistId?: string | null;
   currentTrack: Track | null;
   queue: Track[];
   upcomingTracks: Track[];
@@ -60,8 +62,8 @@ type UsePlaybackControllerOptions = {
   setScreen: Dispatch<SetStateAction<Screen>>;
 };
 
-export function usePlaybackController({ player, status, folders, tracks, currentTrack, queue, upcomingTracks, mode, repeatMode, progressWidth, tracker, observePlayback, loadArtwork, savePlayback, rememberShuffle, queueTitleFor, pendingRestorePosition, latestPlayback, restoreTimer, shuffleHistory, lockScreenTrackUri, setQueue, setQueueIndex, setMode, setRepeatMode, setCurrentTrack, setCurrentMetadata, setCurrentArtwork, setIsArtworkLoading, setNotice, setScreen }: UsePlaybackControllerOptions) {
-  const startPlayback = useCallback((nextQueue: Track[], nextIndex: number, nextRepeatMode: RepeatMode = repeatMode, nextMode: PlaybackMode = mode) => {
+export function usePlaybackController({ player, status, folders, tracks, customQueueTracks, activePlaylistId, currentTrack, queue, upcomingTracks, mode, repeatMode, progressWidth, tracker, observePlayback, loadArtwork, savePlayback, rememberShuffle, queueTitleFor, pendingRestorePosition, latestPlayback, restoreTimer, shuffleHistory, lockScreenTrackUri, setQueue, setQueueIndex, setMode, setRepeatMode, setCurrentTrack, setCurrentMetadata, setCurrentArtwork, setIsArtworkLoading, setNotice, setScreen }: UsePlaybackControllerOptions) {
+  const startPlayback = useCallback((nextQueue: Track[], nextIndex: number, nextRepeatMode: RepeatMode = repeatMode, nextMode: PlaybackMode = mode, playlistId?: string) => {
     const nextTrack = nextQueue[nextIndex];
     if (!nextTrack) return;
     observePlayback();
@@ -80,6 +82,7 @@ export function usePlaybackController({ player, status, folders, tracks, current
       mode: nextMode,
       repeatMode: nextRepeatMode,
       standalone: !folders.some((folder) => folder.uri === nextTrack.folderUri),
+      playlistId,
     };
     latestPlayback.current = playback;
     savePlayback(playback);
@@ -203,12 +206,15 @@ export function usePlaybackController({ player, status, folders, tracks, current
       setMode(nextMode);
       return;
     }
-    const nextPlayback = buildQueue(tracks, currentTrack, nextMode, shuffleHistory.current.get(currentTrack.folderUri), Math.random, queueTitleFor);
+    const nextPlayback = activePlaylistId && customQueueTracks
+      ? { queue: nextMode === 'folder' ? [...customQueueTracks] : nextMode === 'title' ? [...customQueueTracks].sort((a, b) => queueTitleFor(a).localeCompare(queueTitleFor(b))) : [currentTrack, ...customQueueTracks.filter((track) => track.uri !== currentTrack.uri).sort(() => Math.random() - 0.5)], index: 0 }
+      : buildQueue(tracks, currentTrack, nextMode, shuffleHistory.current.get(currentTrack.folderUri), Math.random, queueTitleFor);
+    if (activePlaylistId && customQueueTracks) nextPlayback.index = Math.max(0, nextPlayback.queue.findIndex((track) => track.uri === currentTrack.uri));
     if (replaceQueueWithoutInterrupt(nextPlayback.queue, nextPlayback.index, nextMode)) {
       setMode(nextMode);
       if (nextMode === 'shuffle') rememberShuffle(currentTrack.folderUri, nextPlayback.queue);
     }
-  }, [currentTrack, queueTitleFor, rememberShuffle, replaceQueueWithoutInterrupt, setMode, shuffleHistory, tracks]);
+  }, [activePlaylistId, currentTrack, customQueueTracks, queueTitleFor, rememberShuffle, replaceQueueWithoutInterrupt, setMode, shuffleHistory, tracks]);
 
   const reorderUpcoming = useCallback((from: number, to: number) => {
     if (!currentTrack || from < 0 || to < 0 || from >= upcomingTracks.length || to >= upcomingTracks.length) return;

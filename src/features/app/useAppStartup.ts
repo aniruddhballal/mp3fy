@@ -44,9 +44,10 @@ type UseAppStartupOptions = {
   setIsLibraryReady: Dispatch<SetStateAction<boolean>>;
   setIsInitialized: Dispatch<SetStateAction<boolean>>;
   setNotificationsGranted: Dispatch<SetStateAction<boolean>>;
+  setActivePlaylistId: Dispatch<SetStateAction<string | null>>;
 };
 
-export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, latestPlayback, lastSavedPlayback, restoreTimer, libraryRefreshTimer, rescan, rememberShuffle, savePlayback, loadArtwork, setFolders, setTracks, setQueue, setQueueIndex, setMode, setRepeatMode, setCurrentTrack, setCurrentMetadata, setCurrentArtwork, setIsArtworkLoading, setNotice, setIsLibraryReady, setIsInitialized, setNotificationsGranted }: UseAppStartupOptions) {
+export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, latestPlayback, lastSavedPlayback, restoreTimer, libraryRefreshTimer, rescan, rememberShuffle, savePlayback, loadArtwork, setFolders, setTracks, setQueue, setQueueIndex, setMode, setRepeatMode, setCurrentTrack, setCurrentMetadata, setCurrentArtwork, setIsArtworkLoading, setNotice, setIsLibraryReady, setIsInitialized, setNotificationsGranted, setActivePlaylistId }: UseAppStartupOptions) {
   useEffect(() => {
     let mounted = true;
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix', shouldPlayInBackground: true }).catch(() => undefined);
@@ -102,6 +103,8 @@ export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, 
           savePlayback(null);
           return;
         }
+        latestPlayback.current = saved;
+        setActivePlaylistId(saved.playlistId ?? null);
         const restoredMode = restorePlaybackMode(saved.mode);
         const knownTracks = new Map(libraryTracks.map((track) => [track.uri, track]));
         if (saved.standalone && !knownTracks.has(saved.track.uri)) {
