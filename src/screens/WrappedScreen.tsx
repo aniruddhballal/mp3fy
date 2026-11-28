@@ -158,7 +158,7 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
 
       {error ? <View style={styles.messageCard}><Text style={styles.messageTitle}>Could not load your listening history.</Text><Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View> : !summary || loadedKey !== `${period}:${key}` ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.loadingText}>Loading your Wrapped...</Text></View> : <>
         <View style={styles.hero}>
-          {startPeriod ? <Text style={styles.heroStartDate}>{startDateLabel(startPeriod)}</Text> : null}
+          {startPeriod ? <Text style={styles.heroStartDate}>Since {startDateLabel(startPeriod)}</Text> : null}
           <View style={styles.heroStats}>
             <Text style={styles.heroStat}>{summary.totalPlays} plays</Text>
             <Text style={styles.heroStat}>{summary.songCount} songs</Text>
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   messageTitle: { color: '#000000', fontSize: 15, fontWeight: '700' },
   retryText: { color: '#000000', fontSize: 11, fontWeight: '700', marginTop: 15 },
   hero: { backgroundColor: '#000000', minHeight: 190, padding: 18, position: 'relative' },
-  heroStartDate: { color: '#CCCCCC', fontSize: 10, left: 18, position: 'absolute', top: 3 },
+  heroStartDate: { color: '#CCCCCC', fontSize: 10, left: 18, position: 'absolute', top: 16 },
   heroEyebrow: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
   heroStats: { position: 'absolute', right: 18, top: 16 },
   heroStat: { color: '#CCCCCC', fontSize: 13, lineHeight: 22, textAlign: 'right' },
