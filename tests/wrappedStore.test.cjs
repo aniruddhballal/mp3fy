@@ -36,14 +36,19 @@ function loadStore(database, Clock = Date) {
   return store;
 }
 
-test('Wrapped start day comes from the earliest recorded play', async () => {
+test('Wrapped start period uses the earliest precise day or retained month', async () => {
   const store = loadStore(new TestDatabase());
-  assert.equal(await store.getWrappedStartDay(), null);
+  assert.equal(await store.getWrappedStartPeriod(), null);
   const entry = (day, listenedMs, plays) => ({ uri: 'song.mp3', fileName: 'song.mp3', title: 'Song', artist: 'Artist', day, listenedMs, plays });
   await store.recordListening([entry('2026-11-28', 30_000, 1), entry('2026-09-21', 0, 1)]);
-  assert.equal(await store.getWrappedStartDay(), '2026-09-21');
+  assert.equal(await store.getWrappedStartPeriod(), '2026-09-21');
   await store.recordListening([entry('2026-08-03', 10_000, 0)]);
-  assert.equal(await store.getWrappedStartDay(), '2026-08-03');
+  assert.equal(await store.getWrappedStartPeriod(), '2026-08-03');
+  const database = new TestDatabase();
+  const restored = loadStore(database);
+  await restored.recordListening([entry('2026-11-28', 30_000, 1)]);
+  database.db.prepare('INSERT INTO month_totals (month, listened_ms) VALUES (?, ?)').run('2026-10', 60_000);
+  assert.equal(await restored.getWrappedStartPeriod(), '2026-10');
 });
 
 test('historical rankings, annual history and milestones survive', async () => {

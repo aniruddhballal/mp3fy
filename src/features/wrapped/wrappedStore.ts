@@ -431,13 +431,23 @@ export async function hasWrappedHistory(): Promise<boolean> {
   return Boolean(await db.getFirstAsync("SELECT 1 FROM period_stats LIMIT 1"));
 }
 
-export async function getWrappedStartDay(): Promise<string | null> {
+export async function getWrappedStartPeriod(): Promise<string | null> {
   await writeQueue;
   const db = await openStore();
-  const row = await db.getFirstAsync<{ period: string }>(
-    "SELECT MIN(period) AS period FROM period_stats WHERE grain = 'day' AND (listened_ms > 0 OR plays > 0)"
-  );
-  return row?.period ?? null;
+  const [firstDay, firstMonth] = await Promise.all([
+    db.getFirstAsync<{ period: string | null }>(
+      "SELECT MIN(period) AS period FROM period_stats WHERE grain = 'day' AND (listened_ms > 0 OR plays > 0)"
+    ),
+    db.getFirstAsync<{ period: string | null }>(`
+      SELECT MIN(period) AS period FROM (
+        SELECT period FROM period_stats WHERE grain = 'month' AND (listened_ms > 0 OR plays > 0)
+        UNION ALL SELECT month AS period FROM month_totals WHERE listened_ms > 0
+      )
+    `),
+  ]);
+  const day = firstDay?.period ?? null;
+  const month = firstMonth?.period ?? null;
+  return month && (!day || month < day.slice(0, 7)) ? month : day ?? month;
 }
 
 export async function exportWrappedBackup(): Promise<string> {
