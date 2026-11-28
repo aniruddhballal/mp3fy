@@ -15,6 +15,8 @@ export const styles = StyleSheet.create({
   homeHeaderActions: { flexDirection: 'row', gap: 6, marginLeft: 8 },
   headerIconButton: { alignItems: 'center', borderColor: '#000000', borderWidth: 1, height: 36, justifyContent: 'center', width: 36 },
   pageHeading: { paddingTop: 20 },
+  folderPageHeading: { paddingRight: 98, position: 'relative' },
+  folderPageArtwork: { height: 86, position: 'absolute', right: 0, top: 5, width: 86 },
   screenTitle: { color: '#000000', fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
   helperText: { color: '#555555', fontSize: 12, lineHeight: 18, marginTop: 14 },
   button: { alignItems: 'center', backgroundColor: '#000000', height: 48, justifyContent: 'center', minWidth: 112, paddingHorizontal: 14 },
