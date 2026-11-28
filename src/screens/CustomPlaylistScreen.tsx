@@ -31,14 +31,20 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
     <FlatList<string | Track> data={editing ? available : playlist.trackUris} keyExtractor={(item) => typeof item === 'string' ? item : item.uri}
       keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}
       ListHeaderComponent={<View>
-        <Pressable accessibilityLabel="Change playlist photo" onPress={onPickImage} style={styles.playlistHero}>
-          {playlist.imageUri ? <Image source={{ uri: playlist.imageUri }} style={styles.playlistHeroImage} /> : <Text style={styles.playlistHeroText}>ADD PHOTO</Text>}
-        </Pressable>
-        <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
-        <Text style={styles.helperText}>{playlist.trackUris.length} songs · Plays in the order shown</Text>
-        <View style={styles.playlistActions}>
-          <ActionButton label={editing ? 'DONE' : 'EDIT SONGS'} onPress={() => setEditing(!editing)} secondary />
-          {playlist.trackUris.length ? <ActionButton label="PLAY" onPress={() => onPlay(0)} /> : null}
+        <View style={styles.playlistHeaderRow}>
+          <View style={styles.playlistHeaderLeft}>
+            <Pressable accessibilityLabel="Change playlist photo" onPress={onPickImage} style={styles.playlistHero}>
+              {playlist.imageUri ? <Image source={{ uri: playlist.imageUri }} style={styles.playlistHeroImage} /> : <Text style={styles.playlistHeroText}>ADD PHOTO</Text>}
+            </Pressable>
+            <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
+          </View>
+          <View style={styles.playlistHeaderRight}>
+            <Text style={styles.playlistSongCount}>{playlist.trackUris.length} SONGS</Text>
+            <View style={styles.playlistActions}>
+              <ActionButton label={editing ? 'DONE' : 'EDIT SONGS'} onPress={() => setEditing(!editing)} secondary />
+              {playlist.trackUris.length ? <ActionButton label="PLAY" onPress={() => onPlay(0)} /> : null}
+            </View>
+          </View>
         </View>
         {editing ? <TextInput accessibilityLabel="Search songs to add" value={search} onChangeText={setSearch} placeholder="Search library songs" style={styles.search} /> : null}
         {editing ? <Text style={styles.preferenceHeading}>ADD FROM LIBRARY</Text> : null}
