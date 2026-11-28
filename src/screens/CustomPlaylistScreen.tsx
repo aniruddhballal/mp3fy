@@ -34,7 +34,7 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
         <Pressable accessibilityLabel="Change playlist photo" onPress={onPickImage} style={styles.playlistHero}>
           {playlist.imageUri ? <Image source={{ uri: playlist.imageUri }} style={styles.playlistHeroImage} /> : <Text style={styles.playlistHeroText}>ADD PHOTO</Text>}
         </Pressable>
-        <TextInput accessibilityLabel="Playlist name" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
+        <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
         <Text style={styles.helperText}>{playlist.trackUris.length} songs · Plays in the order shown</Text>
         <View style={styles.playlistActions}>
           <ActionButton label={editing ? 'DONE' : 'EDIT SONGS'} onPress={() => setEditing(!editing)} secondary />

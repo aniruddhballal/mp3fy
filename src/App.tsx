@@ -373,7 +373,7 @@ function Mp3fyApp() {
           ) : screen.kind === 'queue' && queueCurrentRow ? (
             <QueueScreen current={queueCurrentRow} upcoming={upcomingRows} playing={status.playing} onBack={closeQueue} onMove={reorderUpcoming} onRemove={removeUpcoming} onClear={clearUpcoming} />
           ) : currentTrack ? (
-            <PlayerScreen track={currentTrack} metadata={currentMetadata ?? fallbackMetadata(currentTrack)} artwork={currentArtwork} artworkLoading={isArtworkLoading} status={displayedStatus} progress={progress} progressWidth={progressWidth} mode={mode} repeatMode={repeatMode} onSeek={seek} onSeekToTime={seekToTime} onProgressLayout={(event) => setProgressWidth(event.nativeEvent.layout.width)} onPrevious={playPrevious} onNext={playNext} onTogglePlay={togglePlayback} onModeChange={updateQueuePreference} onRepeatChange={setRepeatMode} onOpenQueue={openQueue} />
+            <PlayerScreen track={currentTrack} sourceName={activePlaylist?.name ?? currentTrack.folderName} metadata={currentMetadata ?? fallbackMetadata(currentTrack)} artwork={currentArtwork} artworkLoading={isArtworkLoading} status={displayedStatus} progress={progress} progressWidth={progressWidth} mode={mode} repeatMode={repeatMode} onSeek={seek} onSeekToTime={seekToTime} onProgressLayout={(event) => setProgressWidth(event.nativeEvent.layout.width)} onPrevious={playPrevious} onNext={playNext} onTogglePlay={togglePlayback} onModeChange={updateQueuePreference} onRepeatChange={setRepeatMode} onOpenQueue={openQueue} />
           ) : null}
           </View>
 
@@ -390,7 +390,7 @@ function Mp3fyApp() {
         onRemoveFolder={removeFolder}
         onCloseConfirmation={() => setFolderToConfirm(null)}
       />
-      <Modal transparent visible={creatingPlaylist} animationType="fade" onRequestClose={() => setCreatingPlaylist(false)}><View style={styles.modalBackdrop}><View style={styles.modalCard}><Text style={styles.modalTitle}>New playlist</Text><TextInput autoFocus accessibilityLabel="New playlist name" placeholder="Playlist name" value={newPlaylistName} onChangeText={setNewPlaylistName} style={styles.search} /><ActionButton label="CREATE" onPress={() => { if (!newPlaylistName.trim()) return; const id = createPlaylist(newPlaylistName); setNewPlaylistName(''); setCreatingPlaylist(false); setScreen({ kind: 'playlist', playlistId: id }); }} /><ActionButton label="CANCEL" secondary onPress={() => setCreatingPlaylist(false)} /></View></View></Modal>
+      <Modal transparent visible={creatingPlaylist} animationType="fade" onRequestClose={() => setCreatingPlaylist(false)}><View style={styles.modalBackdrop}><View style={styles.modalCard}><Text style={styles.modalTitle}>New playlist</Text><TextInput autoFocus accessibilityLabel="New playlist name" placeholder="Playlist name" placeholderTextColor="#666666" selectionColor="#000000" cursorColor="#000000" value={newPlaylistName} onChangeText={setNewPlaylistName} style={styles.search} /><ActionButton label="CREATE" onPress={() => { if (!newPlaylistName.trim()) return; const id = createPlaylist(newPlaylistName); setNewPlaylistName(''); setCreatingPlaylist(false); setScreen({ kind: 'playlist', playlistId: id }); }} /><ActionButton label="CANCEL" secondary onPress={() => setCreatingPlaylist(false)} /></View></View></Modal>
     </>
   );
 }
