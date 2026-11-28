@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getAvailableYears, getWrappedSummary, localDay, weekStart, type WrappedPeriod, type WrappedRank, type WrappedSummary } from '../features/wrapped/wrappedStore';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getAvailablePeriods, getWrappedSummary, localDay, weekStart, type WrappedPeriod, type WrappedRank, type WrappedSummary } from '../features/wrapped/wrappedStore';
 import { APP_VERSION } from '../config/appVersion';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { getLastVerifiedWrappedBackup } from '../features/wrapped/wrappedBackup';
+import { fallbackMetadata, loadEmbeddedTrackDetails, materializeArtwork } from '../services/trackMetadata';
+import type { Track } from '../types/domain';
 
 const TABS: { key: WrappedPeriod; label: string }[] = [
   { key: 'day', label: 'DAY' },
@@ -56,15 +58,18 @@ function RankedList({ title, entries, metric }: { title: string; entries: Wrappe
   );
 }
 
-export function WrappedScreen({ revision, onBack, onSaveBackup }: {
+export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
   revision: number;
+  tracks: Track[];
   onBack: () => void;
   onSaveBackup: () => Promise<string>;
 }) {
   const [period, setPeriod] = useState<WrappedPeriod>('year');
   const [today, setToday] = useState(() => localDay(new Date()));
-  const [years, setYears] = useState<string[]>([String(new Date().getFullYear())]);
-  const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  const [availableKeys, setAvailableKeys] = useState<string[]>([]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [songArtwork, setSongArtwork] = useState<string | null>(null);
+  const [artistArtwork, setArtistArtwork] = useState<string | null>(null);
   const [summary, setSummary] = useState<WrappedSummary | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [error, setError] = useState(false);
@@ -73,11 +78,12 @@ export function WrappedScreen({ revision, onBack, onSaveBackup }: {
   const [backupMessage, setBackupMessage] = useState('');
   const [backupFailed, setBackupFailed] = useState(false);
   const backupRequest = useRef(0);
-  const key = period === 'day' ? today
+  const currentKey = period === 'day' ? today
     : period === 'week' ? weekStart(today)
       : period === 'month' ? today.slice(0, 7)
-        : period === 'year' ? selectedYear ?? today.slice(0, 4) : '*';
-  const selectedIndex = years.indexOf(key);
+        : period === 'year' ? today.slice(0, 4) : '*';
+  const key = selectedKey ?? currentKey;
+  const selectedIndex = availableKeys.indexOf(key);
 
   useEffect(() => {
     let live = true;
@@ -94,11 +100,29 @@ export function WrappedScreen({ revision, onBack, onSaveBackup }: {
 
   useEffect(() => {
     let live = true;
-    getAvailableYears().then((availableYears) => {
-      if (live) setYears(availableYears);
+    if (period === 'all') return;
+    getAvailablePeriods(period).then((keys) => {
+      if (live) setAvailableKeys(keys);
     }).catch(() => undefined);
     return () => { live = false; };
-  }, [revision, retry, today]);
+  }, [period, revision, retry, today]);
+
+  useEffect(() => {
+    let live = true;
+    setSongArtwork(null);
+    setArtistArtwork(null);
+    if (!summary || loadedKey !== `${period}:${key}`) return;
+    const load = async (fileName: string | null) => {
+      if (!fileName) return null;
+      const track = tracks.find((item) => item.name.normalize('NFC').toLowerCase() === fileName.normalize('NFC').toLowerCase());
+      if (!track) return null;
+      const details = await loadEmbeddedTrackDetails(track.uri, fallbackMetadata(track));
+      return details.artwork ? materializeArtwork(details.artwork, track.uri) : null;
+    };
+    void load(summary.topSongByTime?.fileName ?? null).then((uri) => { if (live) setSongArtwork(uri); }).catch(() => undefined);
+    void load(summary.topArtistSongFileName).then((uri) => { if (live) setArtistArtwork(uri); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [summary, loadedKey, period, key, tracks]);
 
   useEffect(() => {
     let live = true;
@@ -128,13 +152,13 @@ export function WrappedScreen({ revision, onBack, onSaveBackup }: {
       <Text style={styles.pageTitle}>Your music, in numbers.</Text>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {TABS.map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: period === tab.key }} onPress={() => setPeriod(tab.key)} style={[styles.tab, period === tab.key && styles.activeTab]}><Text style={[styles.tabText, period === tab.key && styles.activeTabText]}>{tab.label}</Text></Pressable>)}
+        {TABS.map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: period === tab.key }} onPress={() => { setSelectedKey(null); setAvailableKeys([]); setPeriod(tab.key); }} style={[styles.tab, period === tab.key && styles.activeTab]}><Text style={[styles.tabText, period === tab.key && styles.activeTabText]}>{tab.label}</Text></Pressable>)}
       </ScrollView>
 
-      {period === 'year' ? <View style={styles.periodNavigation}>
-        <Pressable accessibilityRole="button" disabled={selectedIndex >= years.length - 1} onPress={() => setSelectedYear(years[selectedIndex + 1])} style={[styles.navButton, selectedIndex >= years.length - 1 && styles.disabled]}><Text style={styles.navText}>‹ PREV</Text></Pressable>
+      {period !== 'all' ? <View style={styles.periodNavigation}>
+        <Pressable accessibilityRole="button" disabled={selectedIndex < 0 || selectedIndex >= availableKeys.length - 1} onPress={() => setSelectedKey(availableKeys[selectedIndex + 1])} style={[styles.navButton, (selectedIndex < 0 || selectedIndex >= availableKeys.length - 1) && styles.disabled]}><Text style={styles.navText}>‹ PREV</Text></Pressable>
         <Text style={styles.periodText} numberOfLines={1}>{periodLabel(period, key)}</Text>
-        <Pressable accessibilityRole="button" disabled={selectedIndex <= 0} onPress={() => setSelectedYear(years[selectedIndex - 1])} style={[styles.navButton, selectedIndex <= 0 && styles.disabled]}><Text style={styles.navText}>NEXT ›</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={selectedIndex <= 0} onPress={() => setSelectedKey(availableKeys[selectedIndex - 1])} style={[styles.navButton, selectedIndex <= 0 && styles.disabled]}><Text style={styles.navText}>NEXT ›</Text></Pressable>
       </View> : <Text style={styles.allTimeLabel}>{periodLabel(period, key)}</Text>}
 
       {error ? <View style={styles.messageCard}><Text style={styles.messageTitle}>Could not load your listening history.</Text><Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View> : !summary || loadedKey !== `${period}:${key}` ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.loadingText}>Loading your Wrapped...</Text></View> : <>
@@ -146,9 +170,11 @@ export function WrappedScreen({ revision, onBack, onSaveBackup }: {
         </View>
 
         <View style={styles.winners}>
-          <View style={styles.winnerCard}><Text style={styles.winnerEyebrow}>MOST LISTENED ARTIST</Text><Text style={styles.winnerName} numberOfLines={2}>{summary.artists[0]?.name ?? 'Your first artist awaits'}</Text><Text style={styles.winnerMetric}>{summary.artists[0] ? durationLabel(summary.artists[0].listenedMs) : 'Start listening'}</Text></View>
-          <View style={styles.winnerCard}><Text style={styles.winnerEyebrow}>MOST PLAYED SONG</Text><Text style={styles.winnerName} numberOfLines={2}>{summary.songs[0]?.name ?? 'Your first song awaits'}</Text><Text style={styles.winnerMetric}>{summary.songs[0] ? `${summary.songs[0].plays} ${summary.songs[0].plays === 1 ? 'play' : 'plays'}` : '30 seconds counts as a play'}</Text></View>
+          <View style={styles.winnerCard}><Text style={styles.winnerEyebrow}>TOP ARTIST · SHARE OF LISTENING</Text><Text style={styles.winnerName} numberOfLines={2}>{summary.artists[0]?.name ?? 'Your first artist awaits'}</Text><Text style={styles.winnerMetric}>{summary.artists[0] && summary.listenedMs ? `${Math.round(summary.artists[0].listenedMs / summary.listenedMs * 100)}% · ${durationLabel(summary.artists[0].listenedMs)}` : 'Start listening'}</Text>{artistArtwork ? <Image source={{ uri: artistArtwork }} style={styles.winnerArt} accessibilityLabel={`Artwork from ${summary.artists[0]?.name}`} /> : null}</View>
+          <View style={styles.winnerCard}><Text style={styles.winnerEyebrow}>TOP SONG · SHARE OF LISTENING</Text><Text style={styles.winnerName} numberOfLines={2}>{summary.topSongByTime?.name ?? 'Your first song awaits'}</Text><Text style={styles.winnerMetric}>{summary.topSongByTime && summary.listenedMs ? `${Math.round(summary.topSongByTime.listenedMs / summary.listenedMs * 100)}% · ${durationLabel(summary.topSongByTime.listenedMs)}` : 'Start listening'}</Text>{songArtwork ? <Image source={{ uri: songArtwork }} style={styles.winnerArt} accessibilityLabel={`Artwork for ${summary.topSongByTime?.name}`} /> : null}</View>
         </View>
+
+        <View style={styles.insights}><Text style={styles.sectionEyebrow}>YOUR LISTENING</Text><Text style={styles.sectionTitle}>The numbers</Text><Text style={styles.insightText}>{summary.totalPlays} plays · {summary.songCount} songs · {summary.artistCount} artists</Text></View>
 
         <RankedList title="Artists" entries={summary.artists} metric="time" />
         <RankedList title="Songs" entries={summary.songs} metric="plays" />
@@ -223,6 +249,9 @@ const styles = StyleSheet.create({
   winnerEyebrow: { color: '#555555', fontSize: 10, fontWeight: '700', letterSpacing: 1 },
   winnerName: { color: '#000000', fontSize: 22, fontWeight: '700', lineHeight: 27, marginTop: 10 },
   winnerMetric: { color: '#555555', fontSize: 12, marginTop: 8 },
+  winnerArt: { width: '100%', aspectRatio: 1, marginTop: 16, backgroundColor: '#EEEEEE' },
+  insights: { marginTop: 30 },
+  insightText: { color: '#000000', fontSize: 15, marginTop: 8 },
   rankingSection: { marginTop: 30 },
   sectionEyebrow: { color: '#555555', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
   sectionTitle: { color: '#000000', fontSize: 23, fontWeight: '700', marginBottom: 9, marginTop: 4 },

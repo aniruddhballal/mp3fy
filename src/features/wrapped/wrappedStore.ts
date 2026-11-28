@@ -15,8 +15,13 @@ export type WrappedPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
 export type WrappedRank = { name: string; artist: string; listenedMs: number; plays: number };
 export type WrappedSummary = {
   listenedMs: number;
+  totalPlays: number;
+  songCount: number;
+  artistCount: number;
   artists: WrappedRank[];
   songs: WrappedRank[];
+  topSongByTime: (WrappedRank & { fileName: string }) | null;
+  topArtistSongFileName: string | null;
   longestDay: { period: string; listenedMs: number } | null;
   longestMonth: { period: string; listenedMs: number } | null;
 };
@@ -262,9 +267,7 @@ async function pruneExpiredRankings(db: SQLiteDatabase): Promise<void> {
       SELECT 'week', ?, track_id, SUM(listened_ms), SUM(plays)
       FROM period_stats WHERE grain = 'day' AND period BETWEEN ? AND ? GROUP BY track_id
     `, weekStart(today), weekStart(today), today);
-    await txn.runAsync("DELETE FROM period_stats WHERE grain = 'day' AND period < ?", today);
-    await txn.runAsync("DELETE FROM period_stats WHERE grain = 'week' AND period < ?", weekStart(today));
-    await txn.runAsync("DELETE FROM period_stats WHERE grain = 'month' AND period < ?", monthlyKey(today));
+    // Retain detailed periods for historical browsing and future backups.
   });
   prunedForDay = today;
 }
@@ -295,9 +298,6 @@ export async function recordListening(entries: ListeningEntry[]): Promise<void> 
     const db = await openStore();
     await pruneExpiredRankings(db);
     await db.withExclusiveTransactionAsync(async (txn) => {
-      const today = localDay(new Date());
-      const currentWeek = weekStart(today);
-      const currentMonth = monthlyKey(today);
       for (const entry of valid) {
         const displayArtist = primaryArtist(entry.artist);
         const key = await songKey(entry.fileName);
@@ -308,9 +308,7 @@ export async function recordListening(entries: ListeningEntry[]): Promise<void> 
         const track = await txn.getFirstAsync<{ id: number }>('SELECT id FROM tracks WHERE song_key = ?', key);
         if (!track) throw new Error('Track was not stored');
         const periods: [string, string][] = [['year', yearlyKey(entry.day)], ['all', '*']];
-        if (entry.day === today) periods.push(['day', today]);
-        if (weekStart(entry.day) === currentWeek) periods.push(['week', currentWeek]);
-        if (monthlyKey(entry.day) === currentMonth) periods.push(['month', currentMonth]);
+        periods.push(['day', entry.day], ['week', weekStart(entry.day)], ['month', monthlyKey(entry.day)]);
         for (const [grain, period] of periods) {
           await txn.runAsync(`
             INSERT INTO period_stats (grain, period, track_id, listened_ms, plays) VALUES (?, ?, ?, ?, ?)
@@ -345,8 +343,15 @@ export async function getWrappedSummary(period: WrappedPeriod, key: string): Pro
   const db = await openStore();
   const filter = periodFilter(period, key);
   const params: [string, string, string] = [filter.grain, filter.start, filter.end];
-  const [total, artists, songs, longestDay, longestMonth] = await Promise.all([
-    db.getFirstAsync<{ listenedMs: number }>(`SELECT COALESCE(SUM(listened_ms), 0) AS listenedMs FROM period_stats WHERE grain = ? AND period BETWEEN ? AND ?`, params),
+  const [total, artists, topSongByTime, topArtistSong, songs, longestDay, longestMonth] = await Promise.all([
+    db.getFirstAsync<{ listenedMs: number; totalPlays: number; songCount: number; artistCount: number }>(`
+      SELECT COALESCE(SUM(p.listened_ms), 0) AS listenedMs,
+        COALESCE(SUM(p.plays), 0) AS totalPlays,
+        COUNT(DISTINCT CASE WHEN p.listened_ms > 0 OR p.plays > 0 THEN p.track_id END) AS songCount,
+        COUNT(DISTINCT CASE WHEN p.listened_ms > 0 OR p.plays > 0 THEN t.artist_key END) AS artistCount
+      FROM period_stats p JOIN tracks t ON t.id = p.track_id
+      WHERE p.grain = ? AND p.period BETWEEN ? AND ?
+    `, params),
     db.getAllAsync<WrappedRank>(`
       SELECT MIN(t.artist) AS name, '' AS artist, SUM(p.listened_ms) AS listenedMs, SUM(p.plays) AS plays
       FROM period_stats p JOIN tracks t ON t.id = p.track_id
@@ -354,6 +359,23 @@ export async function getWrappedSummary(period: WrappedPeriod, key: string): Pro
       GROUP BY t.artist_key HAVING SUM(p.listened_ms) > 0
       ORDER BY listenedMs DESC, plays DESC, name COLLATE NOCASE LIMIT 5
     `, params),
+    db.getFirstAsync<WrappedRank & { fileName: string }>(`
+      SELECT t.title AS name, t.artist, t.file_name AS fileName, p.listened_ms AS listenedMs, p.plays
+      FROM period_stats p JOIN tracks t ON t.id = p.track_id
+      WHERE p.grain = ? AND p.period BETWEEN ? AND ? AND p.listened_ms > 0
+      ORDER BY p.listened_ms DESC, p.plays DESC, t.title COLLATE NOCASE LIMIT 1
+    `, params),
+    db.getFirstAsync<{ fileName: string }>(`
+      SELECT t.file_name AS fileName FROM period_stats p JOIN tracks t ON t.id = p.track_id
+      WHERE p.grain = ? AND p.period BETWEEN ? AND ? AND p.listened_ms > 0
+        AND t.artist_key = (
+          SELECT t2.artist_key FROM period_stats p2 JOIN tracks t2 ON t2.id = p2.track_id
+          WHERE p2.grain = ? AND p2.period BETWEEN ? AND ?
+          GROUP BY t2.artist_key HAVING SUM(p2.listened_ms) > 0
+          ORDER BY SUM(p2.listened_ms) DESC, SUM(p2.plays) DESC, MIN(t2.artist) COLLATE NOCASE LIMIT 1
+        )
+      ORDER BY p.listened_ms DESC, p.plays DESC LIMIT 1
+    `, [...params, ...params]),
     db.getAllAsync<WrappedRank>(`
       SELECT t.title AS name, t.artist AS artist, SUM(p.listened_ms) AS listenedMs, SUM(p.plays) AS plays
       FROM period_stats p JOIN tracks t ON t.id = p.track_id
@@ -372,11 +394,28 @@ export async function getWrappedSummary(period: WrappedPeriod, key: string): Pro
   ]);
   return {
     listenedMs: total?.listenedMs ?? 0,
+    totalPlays: total?.totalPlays ?? 0,
+    songCount: total?.songCount ?? 0,
+    artistCount: total?.artistCount ?? 0,
     artists: artists.map((artist) => ({ ...artist, name: primaryArtist(artist.name) })),
     songs,
+    topSongByTime: topSongByTime ?? null,
+    topArtistSongFileName: topArtistSong?.fileName ?? null,
     longestDay: longestDay ?? null,
     longestMonth: longestMonth ?? null,
   };
+}
+
+export async function getAvailablePeriods(period: Exclude<WrappedPeriod, 'all'>, now = new Date()): Promise<string[]> {
+  if (prunedForDay !== localDay(now)) await initializeWrappedStore();
+  await writeQueue;
+  const db = await openStore();
+  const current = localDay(now);
+  const key = period === 'day' ? current : period === 'week' ? weekStart(current)
+    : period === 'month' ? current.slice(0, 7) : current.slice(0, 4);
+  const rows = await db.getAllAsync<{ period: string }>(
+    'SELECT DISTINCT period FROM period_stats WHERE grain = ? ORDER BY period DESC', period);
+  return Array.from(new Set([key, ...rows.map((row) => row.period)])).sort().reverse();
 }
 
 export async function getAvailableYears(now = new Date()): Promise<string[]> {

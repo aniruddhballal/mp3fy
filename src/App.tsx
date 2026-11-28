@@ -334,7 +334,7 @@ function Mp3fyApp() {
           {screen.kind === 'folders' ? (
             <FoldersScreen folders={folderCounts} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onAddSong={addSong} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
           ) : screen.kind === 'songs' ? null : screen.kind === 'wrapped' ? (
-            <WrappedScreen revision={wrappedRevision} onBack={closeWrapped} onSaveBackup={saveWrappedBackup} />
+            <WrappedScreen revision={wrappedRevision} tracks={tracks} onBack={closeWrapped} onSaveBackup={saveWrappedBackup} />
           ) : screen.kind === 'queue' && queueCurrentRow ? (
             <QueueScreen current={queueCurrentRow} upcoming={upcomingRows} playing={status.playing} onBack={closeQueue} onMove={reorderUpcoming} onRemove={removeUpcoming} onClear={clearUpcoming} />
           ) : currentTrack ? (

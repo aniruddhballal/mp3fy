@@ -36,7 +36,7 @@ function loadStore(database, Clock = Date) {
   return store;
 }
 
-test('expired rankings vanish while annual and all-time history and milestones survive', async () => {
+test('historical rankings, annual history and milestones survive', async () => {
   const database = new TestDatabase();
   const store = loadStore(database);
   await store.getAvailableYears(); // Create the schema without pruning yet.
@@ -57,8 +57,8 @@ test('expired rankings vanish while annual and all-time history and milestones s
 
   await store.initializeWrappedStore();
   assert.equal((await store.getWrappedSummary('week', store.weekStart(today))).listenedMs, 30_000);
-  assert.equal((await store.getWrappedSummary('day', oldDay)).listenedMs, 0);
-  assert.equal((await store.getWrappedSummary('month', oldMonth)).listenedMs, 0);
+  assert.equal((await store.getWrappedSummary('day', oldDay)).listenedMs, 60_000);
+  assert.equal((await store.getWrappedSummary('month', oldMonth)).listenedMs, 60_000);
 
   const oldAnnual = await store.getWrappedSummary('year', oldYear);
   assert.equal(oldAnnual.songs[0].name, 'Old song');
@@ -74,12 +74,12 @@ test('expired rankings vanish while annual and all-time history and milestones s
 
   await store.recordListening([{ uri: 'old/song.mp3', fileName: 'old-song.mp3', title: 'Old song', artist: 'Old artist', day: oldDay, listenedMs: 5_000, plays: 0 }]);
   assert.equal((await store.getWrappedSummary('year', oldYear)).listenedMs, 65_000);
-  assert.equal((await store.getWrappedSummary('month', oldMonth)).listenedMs, 0);
+  assert.equal((await store.getWrappedSummary('month', oldMonth)).listenedMs, 65_000);
   assert.deepEqual({ ...(await store.getWrappedSummary('year', oldYear)).longestMonth }, { period: oldMonth, listenedMs: 65_000 });
   assert.equal((await store.getWrappedSummary('all', '*')).listenedMs, 105_000);
 });
 
-test('day, week and month rankings expire at their boundaries', async () => {
+test('day, week and month rankings remain available across boundaries', async () => {
   let now = new Date(2026, 9, 31, 12).getTime();
   class ClockDate extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
@@ -95,9 +95,9 @@ test('day, week and month rankings expire at their boundaries', async () => {
 
   now = new Date(2026, 10, 1, 12).getTime(); // Sunday: a new month, same week.
   await store.initializeWrappedStore();
-  assert.equal((await store.getWrappedSummary('day', '2026-10-31')).listenedMs, 0);
+  assert.equal((await store.getWrappedSummary('day', '2026-10-31')).listenedMs, 30_000);
   assert.equal((await store.getWrappedSummary('week', '2026-10-26')).listenedMs, 30_000);
-  assert.equal((await store.getWrappedSummary('month', '2026-10')).listenedMs, 0);
+  assert.equal((await store.getWrappedSummary('month', '2026-10')).listenedMs, 30_000);
   assert.deepEqual({ ...(await store.getWrappedSummary('year', '2026')).longestMonth }, { period: '2026-10', listenedMs: 30_000 });
   await store.recordListening([{ ...track, day: '2026-11-01', listenedMs: 10_000, plays: 0 }]);
   assert.equal((await store.getWrappedSummary('week', '2026-10-26')).listenedMs, 40_000);
@@ -105,10 +105,16 @@ test('day, week and month rankings expire at their boundaries', async () => {
 
   now = new Date(2026, 10, 2, 12).getTime(); // Monday: a new week.
   await store.initializeWrappedStore();
-  assert.equal((await store.getWrappedSummary('week', '2026-10-26')).listenedMs, 0);
+  assert.equal((await store.getWrappedSummary('week', '2026-10-26')).listenedMs, 40_000);
   assert.equal((await store.getWrappedSummary('month', '2026-11')).listenedMs, 10_000);
   assert.equal((await store.getWrappedSummary('year', '2026')).listenedMs, 40_000);
   assert.equal((await store.getWrappedSummary('all', '*')).listenedMs, 40_000);
+  assert.deepEqual(await store.getAvailablePeriods('week'), ['2026-11-02', '2026-10-26']);
+  const restored = loadStore(new TestDatabase(), ClockDate);
+  await restored.restoreWrappedBackup(await store.exportWrappedBackup());
+  assert.equal((await restored.getWrappedSummary('week', '2026-10-26')).listenedMs, 40_000);
+  assert.equal((await restored.getWrappedSummary('month', '2026-10')).listenedMs, 30_000);
+  assert.deepEqual(await restored.getAvailablePeriods('week'), ['2026-11-02', '2026-10-26']);
 });
 
 test('legacy URI histories merge by filename without losing plays or listening time', async () => {
@@ -159,6 +165,29 @@ test('matching filenames in different folders accumulate under one hashed song I
   assert.equal(track.song_key, hashName('Track.mp3'));
   assert.equal((await store.getWrappedSummary('day', today)).songs[0].plays, 2);
   assert.equal((await store.getWrappedSummary('all', '*')).songs[0].listenedMs, 75_000);
+});
+
+test('top song share uses listening time and old backup format still restores', async () => {
+  const original = loadStore(new TestDatabase());
+  const day = original.localDay(new Date());
+  await original.recordListening([
+    { uri: 'a/long.mp3', fileName: 'long.mp3', title: 'Long', artist: 'One', day, listenedMs: 90_000, plays: 1 },
+    { uri: 'a/repeated.mp3', fileName: 'repeated.mp3', title: 'Repeated', artist: 'Two', day, listenedMs: 30_000, plays: 3 },
+  ]);
+  const summary = await original.getWrappedSummary('day', day);
+  assert.equal(summary.listenedMs, 120_000);
+  assert.equal(summary.totalPlays, 4);
+  assert.equal(summary.songCount, 2);
+  assert.equal(summary.artistCount, 2);
+  assert.equal(summary.topSongByTime.name, 'Long');
+  assert.equal(summary.topSongByTime.listenedMs / summary.listenedMs, 0.75);
+  assert.equal(summary.songs[0].name, 'Repeated');
+  assert.equal(summary.topArtistSongFileName, 'long.mp3');
+  const backup = await original.exportWrappedBackup();
+  assert.equal(JSON.parse(backup).version, 1);
+  const restored = loadStore(new TestDatabase());
+  await restored.restoreWrappedBackup(backup);
+  assert.deepEqual(await restored.getWrappedSummary('day', day), summary);
 });
 
 test('Wrapped groups existing and new featured credits under the lead artist', async () => {
