@@ -12,7 +12,4 @@ so:
 
 3. check how to merge or add spotify wrapped data into my mp3fy wrapped for this year - 2026.
 
-
-4. on force closing app from the recent apps drawer it shows the android issue message - "mp3fy stopped working" when i was the one who closed it ofc it should stop working wthelly - send screenshot
-
 5. if possible, percentage share of how much of the music i listened to was which artist or which song - only top 1. no need to show percentage of each. only top artist, top song of each day, each week, each month, each year, all time - need the percentages of these tops. 
