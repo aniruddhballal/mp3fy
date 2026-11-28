@@ -431,6 +431,15 @@ export async function hasWrappedHistory(): Promise<boolean> {
   return Boolean(await db.getFirstAsync("SELECT 1 FROM period_stats LIMIT 1"));
 }
 
+export async function getWrappedStartDay(): Promise<string | null> {
+  await writeQueue;
+  const db = await openStore();
+  const row = await db.getFirstAsync<{ period: string }>(
+    "SELECT MIN(period) AS period FROM period_stats WHERE grain = 'day' AND (listened_ms > 0 OR plays > 0)"
+  );
+  return row?.period ?? null;
+}
+
 export async function exportWrappedBackup(): Promise<string> {
   let contents = '';
   await enqueueWrite(async () => {

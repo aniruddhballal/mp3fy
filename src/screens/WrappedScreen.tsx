@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getAvailablePeriods, getWrappedSummary, localDay, weekStart, type WrappedPeriod, type WrappedRank, type WrappedSummary } from '../features/wrapped/wrappedStore';
+import { getAvailablePeriods, getWrappedStartDay, getWrappedSummary, localDay, weekStart, type WrappedPeriod, type WrappedRank, type WrappedSummary } from '../features/wrapped/wrappedStore';
 import { APP_VERSION } from '../config/appVersion';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { getLastVerifiedWrappedBackup } from '../features/wrapped/wrappedBackup';
@@ -22,6 +22,13 @@ function durationLabel(milliseconds: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ${minutes % 60}m`;
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+function startDateLabel(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const suffix = date % 100 >= 11 && date % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][date % 10] ?? 'th';
+  const monthName = new Date(year, month - 1, date).toLocaleDateString(undefined, { month: 'long' });
+  return `${date}${suffix} ${monthName} ${year}`;
 }
 
 function periodLabel(period: WrappedPeriod, key: string): string {
@@ -68,6 +75,7 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
   const [availableKeys, setAvailableKeys] = useState<string[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [summary, setSummary] = useState<WrappedSummary | null>(null);
+  const [startDay, setStartDay] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -106,6 +114,14 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
 
   useEffect(() => {
     let live = true;
+    getWrappedStartDay().then((day) => {
+      if (live) setStartDay(day);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [revision, retry]);
+
+  useEffect(() => {
+    let live = true;
     const requestedKey = `${period}:${key}`;
     setError(false);
     getWrappedSummary(period, key).then((data) => {
@@ -141,6 +157,7 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
 
       {error ? <View style={styles.messageCard}><Text style={styles.messageTitle}>Could not load your listening history.</Text><Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View> : !summary || loadedKey !== `${period}:${key}` ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.loadingText}>Loading your Wrapped...</Text></View> : <>
         <View style={styles.hero}>
+          {startDay ? <Text style={styles.heroStartDate}>{startDateLabel(startDay)}</Text> : null}
           <View style={styles.heroStats}>
             <Text style={styles.heroStat}>{summary.totalPlays} plays</Text>
             <Text style={styles.heroStat}>{summary.songCount} songs</Text>
@@ -216,6 +233,7 @@ const styles = StyleSheet.create({
   messageTitle: { color: '#000000', fontSize: 15, fontWeight: '700' },
   retryText: { color: '#000000', fontSize: 11, fontWeight: '700', marginTop: 15 },
   hero: { backgroundColor: '#000000', minHeight: 190, padding: 18, position: 'relative' },
+  heroStartDate: { color: '#CCCCCC', fontSize: 10, left: 18, position: 'absolute', top: 3 },
   heroEyebrow: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
   heroStats: { position: 'absolute', right: 18, top: 16 },
   heroStat: { color: '#CCCCCC', fontSize: 13, lineHeight: 22, textAlign: 'right' },

@@ -36,6 +36,16 @@ function loadStore(database, Clock = Date) {
   return store;
 }
 
+test('Wrapped start day comes from the earliest recorded play', async () => {
+  const store = loadStore(new TestDatabase());
+  assert.equal(await store.getWrappedStartDay(), null);
+  const entry = (day, listenedMs, plays) => ({ uri: 'song.mp3', fileName: 'song.mp3', title: 'Song', artist: 'Artist', day, listenedMs, plays });
+  await store.recordListening([entry('2026-11-28', 30_000, 1), entry('2026-09-21', 0, 1)]);
+  assert.equal(await store.getWrappedStartDay(), '2026-09-21');
+  await store.recordListening([entry('2026-08-03', 10_000, 0)]);
+  assert.equal(await store.getWrappedStartDay(), '2026-08-03');
+});
+
 test('historical rankings, annual history and milestones survive', async () => {
   const database = new TestDatabase();
   const store = loadStore(database);
