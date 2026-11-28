@@ -39,9 +39,9 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
         <Pressable accessibilityLabel="Change playlist photo" onPress={onPickImage} style={styles.playlistHero}>
           {playlist.imageUri ? <Image source={{ uri: playlist.imageUri }} style={styles.playlistHeroImage} /> : <Text style={styles.playlistHeroText}>ADD PHOTO</Text>}
         </Pressable>
-        <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
       </View>
       <View style={styles.playlistHeaderRight}>
+        <TextInput accessibilityLabel="Playlist name" selectionColor="#000000" cursorColor="#000000" value={name} onChangeText={setName} onBlur={() => { if (name.trim()) onRename(name.trim()); else setName(playlist.name); }} style={styles.playlistNameInput} />
         <View style={styles.playlistActions}>
           <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Done adding songs' : 'Add songs to playlist'} accessibilityState={{ selected: editing }} onPress={() => setEditing(!editing)} style={({ pressed }) => [styles.playlistIconButton, pressed && styles.pressed]}><MaterialCommunityIcons name={editing ? 'check' : 'plus'} size={25} color="#000000" /></Pressable>
           {playlist.trackUris.length ? <Pressable accessibilityRole="button" accessibilityLabel="Play playlist" onPress={() => onPlay(0)} style={({ pressed }) => [styles.playlistIconButton, styles.playlistPlayButton, pressed && styles.pressed]}><MaterialCommunityIcons name="play" size={25} color="#FFFFFF" /></Pressable> : null}
