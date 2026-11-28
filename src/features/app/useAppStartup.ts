@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestNotificationPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { buildQueue, restorePlaybackMode, type PlaybackMode } from '../playback/playbackOrder';
+import { buildQueue, restoreSavedPlaybackMode, type PlaybackMode } from '../playback/playbackOrder';
 import { fallbackMetadata, pruneArtworkCache } from '../../services/trackMetadata';
 import { isFolder, isLibrarySnapshot, isSavedPlayback } from '../../services/libraryValidation';
 import type { Folder, RepeatMode, SavedPlayback, Track, TrackMetadata } from '../../types/domain';
@@ -103,9 +103,9 @@ export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, 
           savePlayback(null);
           return;
         }
-        latestPlayback.current = saved;
+        const restoredMode = restoreSavedPlaybackMode(saved.mode, saved.playlistId, saved.modeVersion);
+        latestPlayback.current = { ...saved, mode: restoredMode, modeVersion: 2 };
         setActivePlaylistId(saved.playlistId ?? null);
-        const restoredMode = restorePlaybackMode(saved.mode);
         const knownTracks = new Map(libraryTracks.map((track) => [track.uri, track]));
         if (saved.standalone && !knownTracks.has(saved.track.uri)) {
           try {
@@ -124,7 +124,7 @@ export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, 
         const nextQueue = restoredQueue.some((track) => track.uri === selectedTrack.uri)
           ? restoredQueue
           : buildQueue(libraryTracks.length ? libraryTracks : [selectedTrack], selectedTrack, restoredMode, shuffleHistory.current.get(selectedTrack.folderUri)).queue;
-        if (restoredMode === 'shuffle') rememberShuffle(selectedTrack.folderUri, nextQueue);
+        if (restoredMode === 'shuffle') rememberShuffle(saved.playlistId ?? selectedTrack.folderUri, nextQueue);
         const nextIndex = nextQueue.findIndex((track) => track.uri === selectedTrack.uri);
         player.clear();
         nextQueue.forEach((track) => player.add({ uri: track.uri }));

@@ -17,7 +17,7 @@ function formatTime(seconds: number): string {
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 }
 
-type TransportIconKind = 'shuffle' | 'repeatAll' | 'repeatOne';
+type TransportIconKind = 'shuffle' | 'listed' | 'repeatAll' | 'repeatOne';
 
 function TransportGlyph({ kind, active }: { kind: TransportIconKind; active: boolean }) {
   const color = active ? '#FFFFFF' : '#000000';
@@ -27,6 +27,7 @@ function TransportGlyph({ kind, active }: { kind: TransportIconKind; active: boo
   }
   const bar = (left: number, top: number, width: number) => <View style={[styles.glyphBar, { backgroundColor: color, left, top, width }]} />;
   const head = (top: number) => <View style={[styles.glyphArrowHead, { borderLeftColor: color, top }]} />;
+  if (kind === 'listed') return <View style={styles.smallIconFrame}>{bar(0, 5, 16)}{bar(0, 13, 16)}{head(3)}{head(11)}</View>;
   // Two lines that cross over each other, both ending in arrows.
   return <View style={styles.smallIconFrame}>{bar(0, 5, 5)}{bar(0, 13, 5)}<View style={[styles.glyphBar, { backgroundColor: color, left: 3.3, top: 9, width: 11.3, transform: [{ rotate: '45deg' }] }]} /><View style={[styles.glyphBar, { backgroundColor: color, left: 3.3, top: 9, width: 11.3, transform: [{ rotate: '-45deg' }] }]} />{bar(13, 5, 3)}{bar(13, 13, 3)}{head(3)}{head(11)}</View>;
 }
@@ -37,8 +38,8 @@ function IconButton({ icon, accessibilityLabel, onPress, active = false, transpo
 
 function PlaybackOrderButton({ mode, onPress }: { mode: PlaybackMode; onPress: () => void }) {
   const shuffled = mode === 'shuffle';
-  const accessibilityLabel = mode === 'folder' ? 'Folder filename order. Switch to song title order' : mode === 'title' ? 'Song title order. Switch to shuffle' : 'Shuffle. Switch to folder filename order';
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [styles.iconButton, styles.transportSideButton, shuffled && styles.activeIconButton, pressed && styles.pressed]}>{shuffled ? <TransportGlyph kind="shuffle" active /> : <Text style={styles.orderModeText}>{mode === 'folder' ? 'A-Z' : 'a-z'}</Text>}</Pressable>;
+  const accessibilityLabel = mode === 'folder' ? 'Filename order. Switch to song title order' : mode === 'title' ? 'Song title order. Switch to shuffle' : mode === 'shuffle' ? 'Shuffle. Switch to as listed order' : 'As listed order. Switch to filename order';
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [styles.iconButton, styles.transportSideButton, shuffled && styles.activeIconButton, pressed && styles.pressed]}>{shuffled ? <TransportGlyph kind="shuffle" active /> : mode === 'listed' ? <TransportGlyph kind="listed" active={false} /> : <Text style={styles.orderModeText}>{mode === 'folder' ? 'A-Z' : 'a-z'}</Text>}</Pressable>;
 }
 
 export function PlayerScreen({ track, sourceName, metadata, artwork, artworkLoading, status, progress, progressWidth, mode, repeatMode, onSeek, onSeekToTime, onProgressLayout, onPrevious, onNext, onTogglePlay, onModeChange, onRepeatChange, onOpenQueue }: { track: Track; sourceName: string; metadata: TrackMetadata; artwork: string | null; artworkLoading: boolean; status: AudioPlaylistStatus; progress: number; progressWidth: number; mode: PlaybackMode; repeatMode: RepeatMode; onSeek: (event: { nativeEvent: { locationX: number } }) => void; onSeekToTime: (seconds: number) => void; onProgressLayout: (event: LayoutChangeEvent) => void; onPrevious: () => void; onNext: () => void; onTogglePlay: () => void; onModeChange: (mode: PlaybackMode) => void; onRepeatChange: (mode: RepeatMode) => void; onOpenQueue: () => void }) {
@@ -95,7 +96,7 @@ export function PlayerScreen({ track, sourceName, metadata, artwork, artworkLoad
       </View> : null}
       <Pressable accessibilityRole="adjustable" onLayout={onProgressLayout} onPress={onSeek} style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress * 100}%` }]} /></Pressable>
       <View style={styles.timeRow}><Text style={styles.timeText}>{formatTime(status.currentTime)}</Text><Text style={styles.timeText}>{formatTime(status.duration)}</Text></View>
-      <View style={styles.transportRow}><PlaybackOrderButton mode={mode} onPress={() => onModeChange(nextPlaybackMode(mode))} /><SmallButton label="|<" transport onPress={onPrevious} /><ActionButton label={status.playing ? 'PAUSE' : 'PLAY'} transport onPress={onTogglePlay} /><SmallButton label="|>" transport onPress={onNext} /><IconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeatAll'} transport accessibilityLabel={repeatMode === 'one' ? 'Repeat current song. Switch to repeat folder' : 'Repeat folder. Switch to repeat current song'} active={repeatMode === 'one'} onPress={() => onRepeatChange(repeatMode === 'one' ? 'all' : 'one')} /></View>
+      <View style={styles.transportRow}><PlaybackOrderButton mode={mode} onPress={() => onModeChange(nextPlaybackMode(mode))} /><SmallButton label="|<" transport onPress={onPrevious} /><ActionButton label={status.playing ? 'PAUSE' : 'PLAY'} transport onPress={onTogglePlay} /><SmallButton label="|>" transport onPress={onNext} /><IconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeatAll'} transport accessibilityLabel={repeatMode === 'one' ? 'Repeat current song. Switch to repeat all songs' : 'Repeat all songs. Switch to repeat current song'} active={repeatMode === 'one'} onPress={() => onRepeatChange(repeatMode === 'one' ? 'all' : 'one')} /></View>
       <LyricsModal visible={lyricsOpen} title={metadata.title} artist={metadata.artist} result={lyricsResult} loading={lyricsLoading} currentTime={status.currentTime} onSeekToTime={onSeekToTime} onClose={() => setLyricsOpen(false)} onRetry={() => requestLyrics()} />
     </ScrollView>
   );

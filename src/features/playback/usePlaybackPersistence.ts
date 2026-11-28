@@ -73,6 +73,7 @@ export function usePlaybackPersistence({ player, status, isInitialized, currentT
       queueUris: queue.map((track) => track.uri),
       currentTime: pendingRestorePosition.current ?? Math.max(0, Math.floor(status.currentTime)),
       mode,
+      modeVersion: 2,
       repeatMode,
       standalone: !folders.some((folder) => folder.uri === currentTrack.folderUri),
       playlistId: latestPlayback.current?.playlistId,

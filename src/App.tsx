@@ -303,8 +303,8 @@ function Mp3fyApp() {
     const selectedIndex = available.findIndex((track) => track.uri === selectedUri);
     if (selectedIndex < 0) return;
     setActivePlaylistId(playlistId);
-    setMode('folder');
-    startPlayback(available, selectedIndex, 'all', 'folder', playlistId);
+    setMode('listed');
+    startPlayback(available, selectedIndex, 'all', 'listed', playlistId);
     setScreen({ kind: 'player', returnTo: 'playlist', playlistId });
   }, [playlists, setScreen, startPlayback, tracks]);
 

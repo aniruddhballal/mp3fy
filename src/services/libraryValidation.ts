@@ -8,7 +8,8 @@ export function isSavedPlayback(value: unknown): value is SavedPlayback {
     && typeof track.folderUri === 'string' && typeof track.folderName === 'string'
     && Array.isArray(saved.queueUris) && saved.queueUris.every((uri) => typeof uri === 'string')
     && typeof saved.currentTime === 'number' && Number.isFinite(saved.currentTime) && saved.currentTime >= 0
-    && (saved.mode === 'folder' || saved.mode === 'title' || saved.mode === 'shuffle' || saved.mode === 'sequential')
+    && (saved.mode === 'folder' || saved.mode === 'title' || saved.mode === 'shuffle' || saved.mode === 'listed' || saved.mode === 'sequential')
+    && (saved.modeVersion === undefined || saved.modeVersion === 2)
     && (saved.repeatMode === 'all' || saved.repeatMode === 'one')
     && typeof saved.standalone === 'boolean');
 }

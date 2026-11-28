@@ -5,7 +5,7 @@ import { activateLockScreen, updateLockScreen } from '../../services/mediaContro
 import { fallbackMetadata } from '../../services/trackMetadata';
 import type { Folder, RepeatMode, SavedPlayback, Screen, Track, TrackMetadata } from '../../types/domain';
 import type { ListeningTracker } from '../wrapped/wrappedTracker';
-import { buildQueue, nextPlaybackMode, type PlaybackMode } from './playbackOrder';
+import { buildQueue, buildScopedQueue, type PlaybackMode } from './playbackOrder';
 import { moveUpcoming } from './queueOrder';
 
 type PlaybackPlayer = {
@@ -80,6 +80,7 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
       queueUris: nextQueue.map((track) => track.uri),
       currentTime: 0,
       mode: nextMode,
+      modeVersion: 2,
       repeatMode: nextRepeatMode,
       standalone: !folders.some((folder) => folder.uri === nextTrack.folderUri),
       playlistId,
@@ -120,7 +121,7 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
     setQueueIndex(nextIndex);
     const playback = latestPlayback.current;
     if (playback) {
-      const updated = { ...playback, queueUris: nextQueue.map((track) => track.uri), currentTime: pendingRestorePosition.current ?? Math.max(0, Math.floor(player.currentTime)), mode: nextMode, repeatMode: nextRepeatMode };
+      const updated: SavedPlayback = { ...playback, queueUris: nextQueue.map((track) => track.uri), currentTime: pendingRestorePosition.current ?? Math.max(0, Math.floor(player.currentTime)), mode: nextMode, modeVersion: 2, repeatMode: nextRepeatMode };
       latestPlayback.current = updated;
       savePlayback(updated);
     }
@@ -206,13 +207,13 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
       setMode(nextMode);
       return;
     }
+    const shuffleKey = activePlaylistId ?? currentTrack.folderUri;
     const nextPlayback = activePlaylistId && customQueueTracks
-      ? { queue: nextMode === 'folder' ? [...customQueueTracks] : nextMode === 'title' ? [...customQueueTracks].sort((a, b) => queueTitleFor(a).localeCompare(queueTitleFor(b))) : [currentTrack, ...customQueueTracks.filter((track) => track.uri !== currentTrack.uri).sort(() => Math.random() - 0.5)], index: 0 }
-      : buildQueue(tracks, currentTrack, nextMode, shuffleHistory.current.get(currentTrack.folderUri), Math.random, queueTitleFor);
-    if (activePlaylistId && customQueueTracks) nextPlayback.index = Math.max(0, nextPlayback.queue.findIndex((track) => track.uri === currentTrack.uri));
+      ? buildScopedQueue(customQueueTracks, currentTrack, nextMode, shuffleHistory.current.get(shuffleKey), Math.random, queueTitleFor)
+      : buildQueue(tracks, currentTrack, nextMode, shuffleHistory.current.get(shuffleKey), Math.random, queueTitleFor);
     if (replaceQueueWithoutInterrupt(nextPlayback.queue, nextPlayback.index, nextMode)) {
       setMode(nextMode);
-      if (nextMode === 'shuffle') rememberShuffle(currentTrack.folderUri, nextPlayback.queue);
+      if (nextMode === 'shuffle') rememberShuffle(shuffleKey, nextPlayback.queue);
     }
   }, [activePlaylistId, currentTrack, customQueueTracks, queueTitleFor, rememberShuffle, replaceQueueWithoutInterrupt, setMode, shuffleHistory, tracks]);
 

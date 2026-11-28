@@ -1,13 +1,17 @@
-export type PlaybackMode = 'folder' | 'title' | 'shuffle';
+export type PlaybackMode = 'folder' | 'title' | 'shuffle' | 'listed';
 
 type OrderedTrack = { uri: string; folderUri: string; name: string };
 
 export function nextPlaybackMode(mode: PlaybackMode): PlaybackMode {
-  return mode === 'folder' ? 'title' : mode === 'title' ? 'shuffle' : 'folder';
+  return mode === 'folder' ? 'title' : mode === 'title' ? 'shuffle' : mode === 'shuffle' ? 'listed' : 'folder';
 }
 
 export function restorePlaybackMode(mode: PlaybackMode | 'sequential'): PlaybackMode {
   return mode === 'sequential' ? 'title' : mode;
+}
+
+export function restoreSavedPlaybackMode(mode: PlaybackMode | 'sequential', playlistId?: string, modeVersion?: 2): PlaybackMode {
+  return playlistId && mode === 'folder' && modeVersion !== 2 ? 'listed' : restorePlaybackMode(mode);
 }
 
 export function titleAndArtistFromFilename(name: string): { title: string; artist: string } {
@@ -17,8 +21,8 @@ export function titleAndArtistFromFilename(name: string): { title: string; artis
   return { title: baseName, artist: '' };
 }
 
-export function buildQueue<T extends OrderedTrack>(tracks: readonly T[], selectedTrack: T, mode: PlaybackMode, previousShuffleUris: readonly string[] = [], random = Math.random, titleFor = (track: T) => titleAndArtistFromFilename(track.name).title): { queue: T[]; index: number } {
-  const scopedTracks = tracks.filter((track) => track.folderUri === selectedTrack.folderUri);
+export function buildScopedQueue<T extends OrderedTrack>(tracks: readonly T[], selectedTrack: T, mode: PlaybackMode, previousShuffleUris: readonly string[] = [], random = Math.random, titleFor = (track: T) => titleAndArtistFromFilename(track.name).title): { queue: T[]; index: number } {
+  const scopedTracks = [...tracks];
   if (!scopedTracks.some((track) => track.uri === selectedTrack.uri)) scopedTracks.push(selectedTrack);
   if (mode === 'shuffle') {
     const remaining = scopedTracks.filter((track) => track.uri !== selectedTrack.uri);
@@ -33,8 +37,17 @@ export function buildQueue<T extends OrderedTrack>(tracks: readonly T[], selecte
     }
     return { queue: [selectedTrack, ...remaining], index: 0 };
   }
-  const queue = scopedTracks.sort((a, b) => mode === 'folder'
+  const queue = mode === 'listed' ? scopedTracks : scopedTracks.sort((a, b) => mode === 'folder'
     ? a.name.localeCompare(b.name)
     : titleFor(a).localeCompare(titleFor(b)) || a.name.localeCompare(b.name));
   return { queue, index: Math.max(0, queue.findIndex((track) => track.uri === selectedTrack.uri)) };
+}
+
+export function buildQueue<T extends OrderedTrack>(tracks: readonly T[], selectedTrack: T, mode: PlaybackMode, previousShuffleUris: readonly string[] = [], random = Math.random, titleFor = (track: T) => titleAndArtistFromFilename(track.name).title): { queue: T[]; index: number } {
+  const scopedTracks = tracks.filter((track) => track.folderUri === selectedTrack.folderUri);
+  // Folder screens display title order; custom playlists pass their saved order directly.
+  const listedTracks = mode === 'listed'
+    ? scopedTracks.sort((a, b) => titleFor(a).localeCompare(titleFor(b)) || a.name.localeCompare(b.name))
+    : scopedTracks;
+  return buildScopedQueue(listedTracks, selectedTrack, mode, previousShuffleUris, random, titleFor);
 }

@@ -11,6 +11,7 @@ export type SavedPlayback = {
   queueUris: string[];
   currentTime: number;
   mode: PlaybackMode | 'sequential';
+  modeVersion?: 2;
   repeatMode: RepeatMode;
   standalone: boolean;
   playlistId?: string;
