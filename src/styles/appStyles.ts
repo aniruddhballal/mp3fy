@@ -35,7 +35,6 @@ export const styles = StyleSheet.create({
   folderArtworkPlaceholderGrid: { aspectRatio: 1, height: undefined, width: '100%' },
   folderArtworkPlaceholderText: { color: '#000000', fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
   folderScanIndicator: { marginTop: 8 },
-  playlistCreate: { borderColor: '#000000', borderWidth: 1, marginTop: 10, padding: 14 },
   playlistHomeRow: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingVertical: 8 },
   playlistHero: { alignItems: 'center', backgroundColor: '#EEEEEE', height: 160, justifyContent: 'center', marginTop: 14, width: 160 },
   playlistHeroImage: { height: 160, width: 160 },

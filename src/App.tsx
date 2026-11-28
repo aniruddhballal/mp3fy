@@ -259,7 +259,7 @@ function Mp3fyApp() {
     setActivePlaylistId,
   });
 
-  const { startPlayback, playTrack, addSong, playNext, playPrevious, updateQueuePreference, reorderUpcoming, removeUpcoming, clearUpcoming, togglePlayback, seek, seekToTime, displayedStatus, progress } = usePlaybackController({
+  const { startPlayback, playTrack, playNext, playPrevious, updateQueuePreference, reorderUpcoming, removeUpcoming, clearUpcoming, togglePlayback, seek, seekToTime, displayedStatus, progress } = usePlaybackController({
     player,
     status,
     folders,
@@ -365,7 +365,7 @@ function Mp3fyApp() {
             <SongsScreen key={selectedFolder.uri} folder={selectedFolder} tracks={selectedFolderTracks} currentTrack={currentTrack} currentMetadata={currentMetadata} metadataCache={metadataCache} isScanning={scanningFolderUris.has(selectedFolder.uri)} playing={screen.kind === 'songs' && status.playing} onPlayTrack={(track) => { setActivePlaylistId(null); playTrack(track); }} onOpenQueue={openQueue} />
           </View> : null}
           {screen.kind === 'folders' ? (
-            <FoldersScreen folders={folderCounts} playlists={playlists} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onAddSong={() => { setActivePlaylistId(null); void addSong(); }} onCreatePlaylist={() => setCreatingPlaylist(true)} onOpenPlaylist={(playlistId) => setScreen({ kind: 'playlist', playlistId })} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
+            <FoldersScreen folders={folderCounts} playlists={playlists} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onCreatePlaylist={() => setCreatingPlaylist(true)} onOpenPlaylist={(playlistId) => setScreen({ kind: 'playlist', playlistId })} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
           ) : screen.kind === 'playlist' && selectedPlaylist ? (
             <CustomPlaylistScreen key={selectedPlaylist.id} playlist={selectedPlaylist} tracks={tracks} onRename={(name) => updatePlaylist(selectedPlaylist.id, { name })} onPickImage={() => { void pickImage(selectedPlaylist.id).catch(() => setNotice('Could not use that image.')); }} onAdd={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: [...selectedPlaylist.trackUris, uri] })} onRemove={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: selectedPlaylist.trackUris.filter((item) => item !== uri) })} onMove={(from, to) => updatePlaylist(selectedPlaylist.id, { trackUris: movePlaylistSong(selectedPlaylist.trackUris, from, to) })} onDelete={() => { removePlaylist(selectedPlaylist.id); setScreen({ kind: 'folders' }); }} onPlay={(index) => playPlaylist(selectedPlaylist.id, index)} />
           ) : screen.kind === 'songs' ? null : screen.kind === 'wrapped' ? (
