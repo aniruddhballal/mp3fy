@@ -1,16 +1,16 @@
 # mp3fy
 
-`mp3fy` is an Android-only, read-only local MP3 player. The user selects folders from phone or SD-card storage, and `mp3fy` scans those folders for existing `.mp3` files and plays them locally.
+`mp3fy` is an Android-only local MP3 player. The user selects folders from phone or SD-card storage, and `mp3fy` scans those folders for existing `.mp3` files and plays them locally. Selected folders and MP3 files remain read-only; playlists, listening history, and playback state are stored separately.
 
 The app will not download music, create MP3 files, identify songs, or access storage without the user's explicit folder selection. It does not modify the user's files.
 
 ## Current status
 
-The current source includes Android folder selection, recursive MP3 discovery, persistent selected folders, search, local playback, seeking, previous/next controls, folder filename order, song title order, shuffle, repeat-folder, repeat-one, an editable playing queue, embedded album artwork, ID3 title/artist/album/track metadata, on-demand LRCLIB lyrics with time-synced display, background controls, and loading feedback during folder operations. It restores the last song, folder, playback position, and queue after reopening, showing the folders home screen with the mini player at the bottom, ready to continue when the user presses Play. Playback queues always stay within the folder where the track was selected. mp3fy Wrapped shows listening time and top artists and songs for a day, week, month, year, or all time.
+The current source includes Android folder selection, recursive MP3 discovery, persistent selected folders, custom playlists, search, local playback, seeking, previous/next controls, four playback orders, repeat-all, repeat-one, an editable playing queue, embedded album artwork, ID3 title/artist/album/track metadata, on-demand LRCLIB lyrics with time-synced display, background controls, and loading feedback during folder operations. It restores the last song, playback source, playback position, and queue after reopening, showing the folders home screen with the mini player at the bottom, ready to continue when the user presses Play. A queue stays within the folder or custom playlist from which playback started. mp3fy Wrapped shows listening time and top artists and songs for a day, week, month, year, or all time, including retained historical periods.
 
 The folder list, folder artwork locations, and discovered track list are saved in app storage. On later launches, the saved library appears as soon as it is read; a scan then refreshes it for files added or removed since the last launch. Adding or removing a folder also updates the saved library. The first launch after upgrading from an older build still needs one full scan to create this snapshot.
 
-Songs in a folder are listed alphabetically by title. Each row shows the title first and the artist beneath it, using the same filename fallback and available ID3 metadata as the player. The current song has a playing or paused indicator, and returning from the player preserves the folder's scroll position and search. Search matches titles, artists, and filenames. The chosen playback order is independent of the song list's display order.
+Songs in a folder are listed alphabetically by title. Each row shows the embedded cover image when available, the title, and the artist, using the same filename fallback and available ID3 metadata as the player. The folder's artwork appears beside its title and search field. The current song has a playing or paused indicator, and returning from the player preserves the folder's scroll position and search. Search matches titles, artists, and filenames. The chosen playback order is independent of the song list's display order. Song covers are cached in app storage so previously seen artwork can appear without rereading its MP3.
 
 ## Source layout
 
@@ -22,11 +22,17 @@ Repository-level instructions for Codex and other coding agents—including vers
 
 ## Playback order
 
-Starting a song from a folder selects **A-Z**, which follows MP3 filename order within that folder. For filenames such as `Artist - Song.mp3`, this groups songs by artist and sorts the artists alphabetically. Tap the order control to cycle through **A-Z → a-z → shuffle → A-Z**. **a-z** sorts by the displayed song title, using ID3 titles already loaded by the player and filename-derived titles otherwise, regardless of the artist prefix. Shuffle randomizes the remaining songs in that folder. When at least two other songs are available, returning to shuffle avoids repeating the previous upcoming order, even after switching modes or reopening the app. Restoring an existing playback session preserves its selected mode; previously saved sequential playback is restored as **a-z**.
+Starting a song from a folder selects **A-Z**, which follows MP3 filename order within that folder. For filenames such as `Artist - Song.mp3`, this groups songs by artist and sorts the artists alphabetically. Tap the order control to cycle through **A-Z → a-z → shuffle → as listed → A-Z**. **a-z** sorts by displayed song title, using loaded ID3 titles and filename-derived titles otherwise. **As listed** follows the visible title order in a folder or the saved manual order in a custom playlist. Shuffle randomizes the remaining songs in the current folder or playlist. When at least two other songs are available, returning to shuffle avoids repeating the previous upcoming order, even after switching modes or reopening the app. Restoring an existing playback session preserves its selected mode; previously saved sequential playback is restored as **a-z**.
+
+## Custom playlists
+
+Use the music-note-plus button on the home screen to create a playlist. Give it a name, choose a cover image, and search the library to add songs from any selected folder. Open the playlist to rename it, change its cover, add or remove songs, drag songs into the desired order, or play it. Folder-based playlists remain tied to the selected folders; editing a custom playlist does not move or change any MP3 file.
+
+Custom playlists store ordered references to existing song files, so the same MP3 can appear in its folder and multiple playlists without creating copies or duplicate Wrapped identities. The full player shows the playlist name when playback started there. Playback order, shuffle, and queue changes stay within that playlist. Playlist definitions are stored in app data; chosen cover images are copied into app storage. The Wrapped backup covers listening history, not custom playlist definitions.
 
 ## Playing queue
 
-Open **Queue** from the home screen, a folder's song list, or the full player whenever a song is loaded. Closing Queue returns to the screen it was opened from. Queue shows the current song at the top and the upcoming songs in playback order. The current song has animated playing bars. Drag a queued song by its handle to change the order, or remove it with the X button. The current song stays in place and keeps playing while the rest of the native playlist is updated. When repeat-folder is on, songs that would play after the playlist wraps appear at the end of the queue. Manual queue changes are saved with playback state and restored after reopening.
+Open **Queue** from the home screen, a folder's song list, or the full player whenever a song is loaded. Closing Queue returns to the screen it was opened from. Queue shows the current song at the top and the upcoming songs in playback order. The current song has animated playing bars. Drag a queued song by its handle to change the order, or remove it with the X button. The current song stays in place and keeps playing while the rest of the native playlist is updated. When repeat-all is on, songs that would play after the current folder or playlist wraps appear at the end of the queue. Manual queue changes are saved with playback state and restored after reopening.
 
 **Clear Queue** asks for confirmation. Confirming leaves only the current song in the playlist and switches to repeat-one. Removing the last upcoming song has the same repeat-one result. If repeat-one is already active while other songs remain queued, the current song continues repeating until repeat-one is turned off.
 
@@ -34,19 +40,19 @@ Open **Queue** from the home screen, a folder's song list, or the full player wh
 
 The full-screen player has a **LYRICS** action beside the current song title. Lyrics are fetched from LRCLIB only after the user taps it, and only for the current track. Synced LRC lines follow playback time and scroll automatically, including when opened partway through a song. Tap a synced line to seek to it; playback stays paused or playing as it was. Plain lyrics, instrumental tracks, missing results, and network failures each have a dedicated fallback state. Lyrics are not fetched for queued or background tracks.
 
-The current Android release is version `1.6.18` (`versionCode` `63`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
+The current Android release is version `1.7.7` (`versionCode` `85`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
 
 ## mp3fy Wrapped
 
 Wrapped records actual listening time while a track advances. A play counts once a listening session reaches 30 seconds, matching Spotify's published song-stream threshold. Paused time and jumps from seeking are excluded. Tracking starts with version 1.5.0; earlier listening cannot be recovered retroactively.
 
-Each song is identified by a SHA-256 hash of its normalized MP3 filename, so copies with the same filename in different folders contribute to one Wrapped history. File URIs are still used to play the selected copy. Existing URI-based Wrapped histories are merged by filename when the database is upgraded. Renaming a file creates a new song identity. Artist and title come from ID3 tags when available, with filename-derived metadata as a fallback. Wrapped stores and credits the lead artist before `/`, `;`, or a `feat.`/`ft.`/`featuring` suffix. The player still shows the full credit from the MP3 tag. Existing Wrapped histories are corrected when upgraded. Wrapped displays the top five artists by listening time and the top five songs by counted plays for today, this week, this month, the selected calendar year, and all time. Day, week, and month show only the current period. Past calendar years remain browsable forever. Each annual report also shows that year's longest listening day and biggest month.
+Each song is identified by a SHA-256 hash of its normalized MP3 filename, so copies with the same filename in different folders contribute to one Wrapped history. File URIs are still used to play the selected copy. Existing URI-based Wrapped histories are merged by filename when the database is upgraded. Renaming a file creates a new song identity. Artist and title come from ID3 tags when available, with filename-derived metadata as a fallback. Wrapped stores and credits the lead artist before `/`, `;`, or a `feat.`/`ft.`/`featuring` suffix. The player still shows the full credit from the MP3 tag. Existing Wrapped histories are corrected when upgraded. Wrapped displays the top five artists by listening time and the top five songs by counted plays for day, week, month, year, and all time. Earlier periods remain browsable when their rankings have been retained. The summary card shows the earliest recorded listening day; if older daily detail is gone, it can show the earliest retained month. For October 2026 history without a daily record, it uses 24 October 2026, when Wrapped first shipped, as a fallback. Each annual report also shows that year's longest listening day and biggest month.
 
-Stats are stored locally in SQLite as per-track totals rather than a growing log of every playback event. Per-track day, week, and month rankings are kept only for their current periods. Per-track yearly and all-time totals remain available. One small total per day and month is retained for annual milestones. This keeps storage growth linear with distinct tracks and years, and does not modify MP3 files.
+Stats are stored locally in SQLite as per-track totals rather than a growing log of every playback event. New day, week, month, and year rankings are retained for historical browsing, alongside all-time totals. Older releases discarded some past daily and monthly rankings, so those details cannot be recovered from aggregate totals alone. One small total per day and month is also retained for annual milestones. These records do not modify MP3 files.
 
 Wrapped requires one backup folder before the app can be used. It keeps a single `mp3fy-wrapped.json` in that folder; the file survives uninstalling the app. On a fresh install, select the same folder and mp3fy automatically imports the existing JSON before playback can begin. New listening is then written back to that same file automatically, within about a minute and when the app goes to the background. The **Save Backup** button records current listening, saves a fresh snapshot, and reads the file back to verify it; the displayed time is the snapshot time. A first-time folder remains empty until Wrapped history is recorded or a manual backup is saved. The internal SQLite database is the live working store while the app is installed; the required JSON is its portable reinstall backup.
 
-## Planned workflow
+## Using the library
 
 1. The user taps **Add folder**.
 2. Android's system folder picker asks the user to choose a directory.
@@ -54,13 +60,13 @@ Wrapped requires one backup folder before the app can be used. It keeps a single
 4. The user can add additional directories from internal storage or an SD card.
 5. The app recursively scans the selected directories and displays the MP3 files it finds.
 6. Tapping a track starts local playback.
-7. Playback can follow filename order, song title order, or shuffle within the current folder; repeat the folder or current track; seek within a track; and move backward or forward through the queue.
+7. Playback can follow filename order, song title order, shuffle, or the order shown within the current folder or custom playlist; repeat the current source or current track; seek within a track; and move backward or forward through the queue.
 
 Embedded album artwork in supported MP3 ID3 tags is extracted to the app cache and shown in the player and media controls when available. When present, the full-screen player uses the embedded ID3 title and contributing artist as its primary text, with album and track number shown as compact secondary metadata. Filename-derived title and artist text are used when tags are unavailable.
 
 Folder artwork can be supplied by placing an image directly inside each selected folder. `folder.jpg`, `folder.jpeg`, `folder.png`, or `folder.webp` is preferred; common names such as `cover`, `artwork`, `albumart`, `album-art`, `thumbnail`, and `image` are also recognized. If no preferred name exists, the first supported image in the folder is used.
 
-The app supports four or five selected folders and more. If selected folders overlap, the interface avoids presenting the same file as a confusing duplicate.
+The app supports multiple selected folders. If selected folders overlap, the interface avoids presenting the same file as a confusing duplicate.
 
 ## Scope boundaries
 
@@ -180,7 +186,7 @@ These host tests do not verify a particular car's hardware or firmware. For Ucon
 
 ## Privacy and storage access
 
-The app uses Android's user-controlled folder picker so the user chooses exactly which directories `mp3fy` can read. It scans only those selected directory trees, plays only local files, and remains read-only by default.
+The app uses Android's user-controlled folder picker so the user chooses exactly which directories `mp3fy` can read. It scans only those selected directory trees and plays only local files. It does not edit the MP3 files.
 
 ## Official reference
 
