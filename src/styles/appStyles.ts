@@ -44,7 +44,7 @@ export const styles = StyleSheet.create({
   playlistHeroImage: { height: 136, width: 136 },
   playlistHeroText: { color: '#555555', fontSize: 12, fontWeight: '700' },
   playlistNameInput: { color: '#000000', fontSize: 21, fontWeight: '700', marginBottom: 8, paddingBottom: 4, textAlign: 'right' },
-  playlistTitleRule: { backgroundColor: '#000000', height: 1, marginBottom: 8 },
+  playlistTitleRule: { backgroundColor: '#000000', height: 1, marginBottom: 8, marginTop: 12 },
   playlistActions: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   playlistIconButton: { alignItems: 'center', borderColor: '#000000', borderWidth: 1, height: 48, justifyContent: 'center', width: 48 },
   playlistPlayButton: { backgroundColor: '#000000' },
