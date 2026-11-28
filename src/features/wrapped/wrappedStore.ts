@@ -447,6 +447,9 @@ export async function getWrappedStartPeriod(): Promise<string | null> {
   ]);
   const day = firstDay?.period ?? null;
   const month = firstMonth?.period ?? null;
+  // Wrapped first shipped on 24 October 2026. Older releases could discard
+  // daily detail while retaining that first month's aggregate.
+  if (month === '2026-10' && (!day || day >= '2026-11-01')) return '2026-10-24';
   return month && (!day || month < day.slice(0, 7)) ? month : day ?? month;
 }
 

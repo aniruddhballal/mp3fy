@@ -48,7 +48,9 @@ test('Wrapped start period uses the earliest precise day or retained month', asy
   const restored = loadStore(database);
   await restored.recordListening([entry('2026-11-28', 30_000, 1)]);
   database.db.prepare('INSERT INTO month_totals (month, listened_ms) VALUES (?, ?)').run('2026-10', 60_000);
-  assert.equal(await restored.getWrappedStartPeriod(), '2026-10');
+  assert.equal(await restored.getWrappedStartPeriod(), '2026-10-24');
+  await restored.recordListening([entry('2026-10-27', 30_000, 1)]);
+  assert.equal(await restored.getWrappedStartPeriod(), '2026-10-27');
 });
 
 test('historical rankings, annual history and milestones survive', async () => {
