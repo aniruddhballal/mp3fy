@@ -523,13 +523,17 @@ index 149e907..d4cf070 100644
 
          if (justFinished) {
            intendedPlayingState = false
-@@ -162,6 +220,16 @@ abstract class BaseAudioPlayer(
+@@ -162,6 +220,20 @@ abstract class BaseAudioPlayer(
    protected open fun releasePlayer() {
      playerListener?.let { ref.removeListener(it) }
      playerScope.cancel()
-+    mediaSession.release()
-+    if (isActiveForLockScreen) {
-+      serviceConnection.playbackServiceBinder?.service?.unregisterPlayer(restoreBasicSession = false)
++    serviceConnection.release()
++    val service = serviceConnection.playbackServiceBinder?.service
++    if (service != null && mediaSession in service.sessions) {
++      // The service must unregister its session before releasing it.
++      service.unregisterPlayer(restoreBasicSession = false)
++    } else {
++      mediaSession.release()
 +    }
 +    serviceConnection.unbind()
      ref.release()

@@ -153,6 +153,39 @@ class CarPlaybackTest {
   }
 
   @Test
+  fun releasingThePlayerUnregistersItsLockScreenSession() {
+    val controller = Robolectric.buildService(AudioControlsService::class.java).create()
+    val service = controller.get()
+    val context = RuntimeEnvironment.getApplication()
+    val reactContext = mock(ReactApplicationContext::class.java, AdditionalAnswers.delegatesTo<ReactApplicationContext>(context))
+    val appContext = mock(AppContext::class.java)
+    `when`(appContext.reactContext).thenReturn(reactContext)
+    `when`(appContext.mainQueue).thenReturn(CoroutineScope(Dispatchers.Unconfined))
+    val native = ExoPlayer.Builder(context).build()
+    val player = object : BaseAudioPlayer(context, native, appContext, 500.0, "status") {
+      override fun currentStatus() = emptyMap<String, Any?>()
+      override fun setPlaybackRate(rate: Float) {}
+      fun dispose() = releasePlayer()
+    }
+    try {
+      // The fixture connects the binder directly, bypassing Android binding.
+      doNothing().`when`(reactContext).unbindService(player.serviceConnection)
+      player.isActiveForLockScreen = true
+      player.serviceConnection.onServiceConnected(
+        android.content.ComponentName(context, AudioControlsService::class.java),
+        service.onBind(android.content.Intent())
+      )
+      assertEquals(listOf(player.mediaSession), service.sessions)
+      player.dispose()
+      verify(reactContext).unbindService(player.serviceConnection)
+      assertTrue(service.sessions.isEmpty())
+      assertFalse(player.isActiveForLockScreen)
+    } finally {
+      controller.destroy()
+    }
+  }
+
+  @Test
   fun selectingAnotherSongKeepsTheServiceSessionAndRejectsLateMetadata() {
     val serviceController = Robolectric.buildService(AudioControlsService::class.java).create()
     val service = serviceController.get()
