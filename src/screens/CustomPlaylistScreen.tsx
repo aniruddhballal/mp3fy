@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { ActionButton, ScreenHeader } from '../components/AppPrimitives';
@@ -42,8 +43,8 @@ export function CustomPlaylistScreen({ playlist, tracks, onRename, onPickImage, 
       </View>
       <View style={styles.playlistHeaderRight}>
         <View style={styles.playlistActions}>
-          <ActionButton label={editing ? 'DONE' : 'EDIT SONGS'} onPress={() => setEditing(!editing)} secondary />
-          {playlist.trackUris.length ? <ActionButton label="PLAY" onPress={() => onPlay(0)} /> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Done adding songs' : 'Add songs to playlist'} accessibilityState={{ selected: editing }} onPress={() => setEditing(!editing)} style={({ pressed }) => [styles.playlistIconButton, pressed && styles.pressed]}><MaterialCommunityIcons name={editing ? 'check' : 'plus'} size={25} color="#000000" /></Pressable>
+          {playlist.trackUris.length ? <Pressable accessibilityRole="button" accessibilityLabel="Play playlist" onPress={() => onPlay(0)} style={({ pressed }) => [styles.playlistIconButton, styles.playlistPlayButton, pressed && styles.pressed]}><MaterialCommunityIcons name="play" size={25} color="#FFFFFF" /></Pressable> : null}
         </View>
         <Text style={styles.playlistSongCount}>{playlist.trackUris.length} SONGS</Text>
       </View>
