@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DesktopAppState } from './library/types';
+import type { LyricsQuery, LyricsResult } from './lyrics/lyrics';
 
 contextBridge.exposeInMainWorld('mp3fyDesktop', {
   platform: process.platform,
@@ -12,4 +13,5 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   exportWrapped: (contents: string) => ipcRenderer.invoke('wrapped:export', contents) as Promise<string | null>,
   importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
+  fetchLyrics: (query: LyricsQuery) => ipcRenderer.invoke('lyrics:fetch', query) as Promise<LyricsResult>,
 });

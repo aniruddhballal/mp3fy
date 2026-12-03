@@ -1,4 +1,5 @@
 import type { DesktopAppState, FolderScanResult } from '../library/types';
+import type { LyricsQuery, LyricsResult } from '../lyrics/lyrics';
 
 declare global {
   interface Window {
@@ -13,6 +14,7 @@ declare global {
       exportWrapped: (contents: string) => Promise<string | null>;
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
       getPathForFile: (file: File) => string;
+      fetchLyrics: (query: LyricsQuery) => Promise<LyricsResult>;
     };
   }
 }

@@ -5,6 +5,7 @@ import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSec
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
+import type { LyricsResult } from '../lyrics/lyrics';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
@@ -52,6 +53,10 @@ export function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
   const [isDragActive, setIsDragActive] = useState(false);
+  const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
+  const [lyricsBusy, setLyricsBusy] = useState(false);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
   const [error, setError] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,6 +75,9 @@ export function App() {
   const filteredTracks = filterTracks(tracksToRender, searchQuery);
   const wrappedTotalSeconds = totalWrappedSeconds(wrappedState);
   const wrappedTopTracks = topWrappedTracks(wrappedState);
+  const activeLyricIndex = lyrics?.kind === 'synced'
+    ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
+    : -1;
 
   const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
     persistState({ playback: track ? {
@@ -135,6 +143,26 @@ export function App() {
       setError(scanError instanceof Error ? 'Drop a folder containing MP3 files.' : 'Could not scan the dropped folder.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadLyrics = async () => {
+    if (!currentTrack) return;
+    setLyricsBusy(true);
+    try {
+      const result = await desktop.fetchLyrics({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: currentTrack.album,
+        duration: audioRef.current?.duration,
+      });
+      setLyrics(result);
+      setShowLyrics(true);
+    } catch {
+      setLyrics({ kind: 'error', message: "We couldn't load the lyrics right now. Please try again." });
+      setShowLyrics(true);
+    } finally {
+      setLyricsBusy(false);
     }
   };
 
@@ -274,6 +302,9 @@ export function App() {
 
   useEffect(() => {
     if (!currentTrack) return;
+    setLyrics(null);
+    setShowLyrics(false);
+    setCurrentTime(0);
     if (wrappedSession.current?.path !== currentTrack.path) {
       wrappedSession.current = { path: currentTrack.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
     }
@@ -304,12 +335,14 @@ export function App() {
   const handleLoadedMetadata = () => {
     if (pendingRestoreTime === null || !audioRef.current) return;
     audioRef.current.currentTime = pendingRestoreTime;
+    setCurrentTime(pendingRestoreTime);
     setPendingRestoreTime(null);
   };
 
   const handleTimeUpdate = () => {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
+    setCurrentTime(audio.currentTime);
     const session = wrappedSession.current;
     if (!session || session.path !== currentTrack.path) return;
     const delta = audio.currentTime - session.lastAudioTime;
@@ -507,6 +540,24 @@ export function App() {
         </aside>
       ) : null}
 
+      {showLyrics ? (
+        <aside className="lyrics-panel">
+          <div className="lyrics-header">
+            <div>
+              <p className="now-playing-label">LYRICS</p>
+              <p className="lyrics-title">{currentTrack?.title || 'Nothing selected'}</p>
+            </div>
+            <button className="small-button" type="button" onClick={() => setShowLyrics(false)}>CLOSE</button>
+          </div>
+          {!lyrics ? <p className="empty-state">Load lyrics from LRCLIB.</p> : null}
+          {lyrics?.kind === 'synced' ? <div className="lyrics-lines">{lyrics.lines.map((line, index) => <p className={index === activeLyricIndex ? 'lyrics-line active' : 'lyrics-line'} key={`${line.timestampMs}-${index}`}>{line.text || '♪'}</p>)}</div> : null}
+          {lyrics?.kind === 'plain' ? <pre className="plain-lyrics">{lyrics.plainLyrics}</pre> : null}
+          {lyrics?.kind === 'instrumental' ? <p className="empty-state">This track is instrumental.</p> : null}
+          {lyrics?.kind === 'not-found' ? <p className="empty-state">No lyrics were found for this track.</p> : null}
+          {lyrics?.kind === 'error' ? <p className="error-message">{lyrics.message}</p> : null}
+        </aside>
+      ) : null}
+
       <footer className="player-bar">
         <div className="now-playing">
           {currentTrack?.artworkUri ? <img className="player-artwork" src={currentTrack.artworkUri} alt="" /> : null}
@@ -520,12 +571,14 @@ export function App() {
           <button className="control-button" type="button" onClick={playPrevious} disabled={!visibleTracks.length}>PREV</button>
           <button className="control-button primary" type="button" onClick={togglePlayback} disabled={!currentTrack}>{isPlaying ? 'PAUSE' : 'PLAY'}</button>
           <button className="control-button" type="button" onClick={playNext} disabled={!visibleTracks.length}>NEXT</button>
+          <button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={!currentTrack || lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button>
           <audio
             ref={audioRef}
             controls
             src={currentTrack?.uri}
             onLoadedMetadata={handleLoadedMetadata}
             onTimeUpdate={handleTimeUpdate}
+            onSeeked={() => setCurrentTime(audioRef.current?.currentTime ?? 0)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => { setIsPlaying(false); if (currentTrack && audioRef.current) savePlayback(currentTrack, audioRef.current.currentTime); }}
             onEnded={playNext}

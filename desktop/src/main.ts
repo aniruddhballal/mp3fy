@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
+import { fetchLyrics } from './lyrics/lyrics';
 import { loadAppState, saveAppState } from './storage/appState';
 
 const createWindow = () => {
@@ -72,6 +73,13 @@ ipcMain.handle('wrapped:import', async () => {
   });
   if (result.canceled || !result.filePaths[0]) return null;
   return { filePath: result.filePaths[0], contents: await readFile(result.filePaths[0], 'utf8') };
+});
+
+ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
+  if (!query || typeof query !== 'object') throw new Error('Lyrics query is invalid.');
+  const candidate = query as Partial<{ title: string; artist: string; album: string; duration: number }>;
+  if (typeof candidate.title !== 'string' || typeof candidate.artist !== 'string') throw new Error('Lyrics query is invalid.');
+  return fetchLyrics({ title: candidate.title, artist: candidate.artist, album: candidate.album, duration: candidate.duration });
 });
 
 app.whenReady().then(() => {

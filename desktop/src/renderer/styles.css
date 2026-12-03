@@ -126,6 +126,54 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.lyrics-panel {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #d3d3cd;
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 18px 24px;
+}
+
+.lyrics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lyrics-title {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+
+.lyrics-lines {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.lyrics-line {
+  margin: 0;
+  color: #8a8a82;
+  font-size: 16px;
+  line-height: 1.5;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.lyrics-line.active {
+  color: #161616;
+  font-weight: 800;
+  transform: translateX(4px);
+}
+
+.plain-lyrics {
+  margin: 18px 0 0;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.6;
+}
+
 .wrapped-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr);
