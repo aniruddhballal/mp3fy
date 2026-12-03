@@ -35,6 +35,7 @@ function validPlaylist(value: unknown): value is DesktopPlaylist {
   const playlist = value as Partial<DesktopPlaylist>;
   return typeof playlist.id === 'string' && playlist.id.length > 0
     && typeof playlist.name === 'string' && playlist.name.trim().length > 0
+    && (playlist.imageUri === undefined || playlist.imageUri === null || typeof playlist.imageUri === 'string')
     && Array.isArray(playlist.trackPaths) && playlist.trackPaths.every((trackPath) => typeof trackPath === 'string');
 }
 
@@ -55,7 +56,7 @@ function parseState(value: unknown): DesktopAppState {
     selectedFolderPath: typeof state.selectedFolderPath === 'string' ? state.selectedFolderPath : null,
     selectedFolderPaths,
     cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack) : [],
-    playlists: Array.isArray(state.playlists) ? state.playlists.filter(validPlaylist) : [],
+    playlists: Array.isArray(state.playlists) ? state.playlists.filter((playlist): playlist is DesktopPlaylist => validPlaylist(playlist)).map((playlist) => ({ ...playlist, imageUri: playlist.imageUri ?? null })) : [],
     playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'
       ? {
         path: playbackRecord.path,

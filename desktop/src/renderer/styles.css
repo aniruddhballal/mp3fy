@@ -257,6 +257,24 @@ button:disabled {
   min-width: 0;
 }
 
+.playlist-heading {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+}
+
+.playlist-heading img,
+.playlist-image-placeholder {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #e5e5df;
+}
+
 .folder-chip {
   display: flex;
   align-items: center;

@@ -19,6 +19,7 @@ export type FolderScanResult = {
 export type DesktopPlaylist = {
   id: string;
   name: string;
+  imageUri: string | null;
   trackPaths: string[];
 };
 

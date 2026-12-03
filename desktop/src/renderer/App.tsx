@@ -278,7 +278,7 @@ export function App() {
   const createPlaylist = () => {
     const name = window.prompt('Playlist name');
     if (!name?.trim()) return;
-    const nextPlaylist: DesktopPlaylist = { id: playlistId(), name: name.trim(), trackPaths: [] };
+    const nextPlaylist: DesktopPlaylist = { id: playlistId(), name: name.trim(), imageUri: null, trackPaths: [] };
     const nextPlaylists = [...playlists, nextPlaylist];
     setPlaylists(nextPlaylists);
     setActivePlaylistId(nextPlaylist.id);
@@ -300,6 +300,15 @@ export function App() {
     const name = window.prompt('Playlist name', activePlaylist.name);
     if (!name?.trim()) return;
     const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, name: name.trim() } : playlist);
+    setPlaylists(nextPlaylists);
+    persistState({ playlists: nextPlaylists });
+  };
+
+  const changePlaylistImage = async () => {
+    if (!activePlaylist) return;
+    const imageUri = await desktop.chooseImage();
+    if (!imageUri) return;
+    const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, imageUri } : playlist);
     setPlaylists(nextPlaylists);
     persistState({ playlists: nextPlaylists });
   };
@@ -523,12 +532,13 @@ export function App() {
       ) : (
       <section className="library-panel">
         <div className="library-toolbar">
-          {activePlaylist ? <p className="folder-label">Playlist: {activePlaylist.name}</p> : folderPaths.length ? <div className="folder-list">{folderPaths.map((folder) => <div className="folder-chip" key={folder}><span title={folder}>{folder}</span><button type="button" onClick={() => removeFolder(folder)} aria-label={`Remove folder ${folder}`}>REMOVE</button></div>)}</div> : <p className="folder-label">Choose a folder containing MP3 files to begin.</p>}
+          {activePlaylist ? <div className="playlist-heading">{activePlaylist.imageUri ? <img src={activePlaylist.imageUri} alt="" /> : <span className="playlist-image-placeholder" />}<p className="folder-label">Playlist: {activePlaylist.name}</p></div> : folderPaths.length ? <div className="folder-list">{folderPaths.map((folder) => <div className="folder-chip" key={folder}><span title={folder}>{folder}</span><button type="button" onClick={() => removeFolder(folder)} aria-label={`Remove folder ${folder}`}>REMOVE</button></div>)}</div> : <p className="folder-label">Choose a folder containing MP3 files to begin.</p>}
           <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
               <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
               <button className="small-button" type="button" onClick={renamePlaylist}>RENAME</button>
+              <button className="small-button" type="button" onClick={() => void changePlaylistImage()}>ARTWORK</button>
               <button className="small-button danger" type="button" onClick={deletePlaylist}>DELETE</button>
             </div>
           ) : null}

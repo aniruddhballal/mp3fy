@@ -57,6 +57,19 @@ ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) =
   return loadTrackDetails(filePath);
 });
 
+ipcMain.handle('library:choose-image', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Choose playlist artwork',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const filePath = result.filePaths[0];
+  const extension = path.extname(filePath).slice(1).toLocaleLowerCase();
+  const mime = extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg' : `image/${extension}`;
+  return `data:${mime};base64,${(await readFile(filePath)).toString('base64')}`;
+});
+
 ipcMain.handle('app:get-state', () => loadAppState());
 ipcMain.handle('app:save-state', async (_event, state: unknown) => saveAppState(state));
 

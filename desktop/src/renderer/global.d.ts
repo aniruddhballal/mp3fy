@@ -9,6 +9,7 @@ declare global {
       chooseFolder: () => Promise<FolderScanResult | null>;
       scanFolder: (folderPath: string) => Promise<FolderScanResult>;
       loadTrackDetails: (filePath: string) => Promise<FolderScanResult['tracks'][number]>;
+      chooseImage: () => Promise<string | null>;
       getState: () => Promise<DesktopAppState>;
       saveState: (state: DesktopAppState) => Promise<void>;
       exportWrapped: (contents: string) => Promise<string | null>;
