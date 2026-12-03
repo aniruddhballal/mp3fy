@@ -71,6 +71,67 @@ button:disabled {
   padding: 24px;
 }
 
+.wrapped-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #d3d3cd;
+  border-radius: 20px 20px 0 0;
+  background: #ffffff;
+  padding: 32px;
+}
+
+.wrapped-panel h2 {
+  margin: 8px 0;
+  font-size: 42px;
+  letter-spacing: -0.04em;
+}
+
+.wrapped-summary {
+  color: #6c6c65;
+}
+
+.wrapped-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr);
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.wrapped-card {
+  min-height: 180px;
+  border-radius: 16px;
+  background: #f4f4f1;
+  padding: 20px;
+}
+
+.wrapped-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding-left: 24px;
+}
+
+.wrapped-list li,
+.wrapped-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wrapped-list small {
+  display: block;
+  margin-top: 3px;
+  color: #77776f;
+  font-size: 11px;
+}
+
+.wrapped-day {
+  border-bottom: 1px solid #deded8;
+  padding: 10px 0;
+}
+
 .playlist-nav {
   display: flex;
   gap: 8px;

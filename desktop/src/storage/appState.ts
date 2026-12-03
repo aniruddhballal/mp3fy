@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/types';
 import type { PlaybackMode, RepeatMode } from '../playback/queue';
+import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappedState';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
 const EMPTY_STATE: DesktopAppState = {
@@ -10,6 +11,7 @@ const EMPTY_STATE: DesktopAppState = {
   cachedTracks: [],
   playlists: [],
   playback: null,
+  wrapped: EMPTY_WRAPPED_STATE,
 };
 
 let writeQueue = Promise.resolve();
@@ -40,6 +42,9 @@ function parseState(value: unknown): DesktopAppState {
   const state = value as Partial<DesktopAppState>;
   const playback = state.playback;
   const playbackRecord = playback && typeof playback === 'object' ? playback as Partial<DesktopAppState['playback']> : null;
+  const wrapped = state.wrapped && typeof state.wrapped === 'object' ? state.wrapped as Partial<DesktopWrappedState> : null;
+  const trackTotals = wrapped?.trackTotals && typeof wrapped.trackTotals === 'object' ? wrapped.trackTotals : {};
+  const dailySeconds = wrapped?.dailySeconds && typeof wrapped.dailySeconds === 'object' ? wrapped.dailySeconds : {};
   const mode: PlaybackMode = playbackRecord?.mode === 'title' || playbackRecord?.mode === 'shuffle' || playbackRecord?.mode === 'listed' ? playbackRecord.mode : 'folder';
   const repeatMode: RepeatMode = playbackRecord?.repeatMode === 'one' ? 'one' : 'all';
   return {
@@ -56,6 +61,13 @@ function parseState(value: unknown): DesktopAppState {
         repeatMode,
       }
       : null,
+    wrapped: {
+      trackTotals: Object.fromEntries(Object.entries(trackTotals).filter(([, total]) => total && typeof total === 'object' && typeof (total as DesktopWrappedState['trackTotals'][string]).title === 'string').map(([path, total]) => {
+        const item = total as DesktopWrappedState['trackTotals'][string];
+        return [path, { title: item.title, artist: typeof item.artist === 'string' ? item.artist : '', listeningSeconds: typeof item.listeningSeconds === 'number' ? Math.max(0, item.listeningSeconds) : 0, plays: typeof item.plays === 'number' ? Math.max(0, item.plays) : 0 }];
+      })),
+      dailySeconds: Object.fromEntries(Object.entries(dailySeconds).filter(([, seconds]) => typeof seconds === 'number').map(([day, seconds]) => [day, Math.max(0, seconds as number)])),
+    },
   };
 }
 

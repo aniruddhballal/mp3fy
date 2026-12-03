@@ -1,4 +1,5 @@
 import type { PlaybackMode, RepeatMode } from '../playback/queue';
+import type { DesktopWrappedState } from '../wrapped/wrappedState';
 
 export type DesktopTrack = {
   path: string;
@@ -35,4 +36,5 @@ export type DesktopAppState = {
   cachedTracks: DesktopTrack[];
   playlists: DesktopPlaylist[];
   playback: DesktopPlaybackState | null;
+  wrapped: DesktopWrappedState;
 };

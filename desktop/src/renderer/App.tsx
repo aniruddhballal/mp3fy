@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 
 const EMPTY_STATE: DesktopAppState = {
@@ -8,6 +9,7 @@ const EMPTY_STATE: DesktopAppState = {
   cachedTracks: [],
   playlists: [],
   playback: null,
+  wrapped: EMPTY_WRAPPED_STATE,
 };
 
 function withoutArtwork(track: DesktopTrack): DesktopTrack {
@@ -26,6 +28,7 @@ export function App() {
   const appState = useRef<DesktopAppState>(EMPTY_STATE);
   const lastPositionSave = useRef(0);
   const shuffleHistory = useRef<string[]>([]);
+  const wrappedSession = useRef<{ path: string; seconds: number; lastAudioTime: number; countedPlay: boolean } | null>(null);
   const [stateReady, setStateReady] = useState(false);
   const [folderPath, setFolderPath] = useState('');
   const [tracks, setTracks] = useState<DesktopTrack[]>([]);
@@ -38,6 +41,8 @@ export function App() {
   const [mode, setMode] = useState<PlaybackMode>('folder');
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [showQueue, setShowQueue] = useState(false);
+  const [showWrapped, setShowWrapped] = useState(false);
+  const [wrappedState, setWrappedState] = useState<DesktopWrappedState>(EMPTY_WRAPPED_STATE);
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -57,6 +62,8 @@ export function App() {
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
   const filteredTracks = filterTracks(tracksToRender, searchQuery);
+  const wrappedTotalSeconds = totalWrappedSeconds(wrappedState);
+  const wrappedTopTracks = topWrappedTracks(wrappedState);
 
   const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
     persistState({ playback: track ? {
@@ -110,6 +117,7 @@ export function App() {
     setCurrentTrack(track);
     setQueuePaths(nextQueuePaths);
     setQueueIndex(nextQueueIndex);
+    wrappedSession.current = { path: track.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
     persistPlayback(track, 0, nextQueuePaths, nextQueueIndex);
     window.setTimeout(() => void audioRef.current?.play().catch(() => undefined), 0);
   };
@@ -221,6 +229,7 @@ export function App() {
     void desktop.getState().then((state) => {
       appState.current = state;
       setPlaylists(state.playlists);
+      setWrappedState(state.wrapped);
       setStateReady(true);
       if (state.selectedFolderPath) {
         setFolderPath(state.selectedFolderPath);
@@ -235,6 +244,13 @@ export function App() {
       }
     }).catch(() => setStateReady(true));
   }, []);
+
+  useEffect(() => {
+    if (!currentTrack) return;
+    if (wrappedSession.current?.path !== currentTrack.path) {
+      wrappedSession.current = { path: currentTrack.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
+    }
+  }, [currentTrack]);
 
   useEffect(() => {
     if (!stateReady || restoredPlayback.current || !tracks.length) return;
@@ -267,9 +283,25 @@ export function App() {
   const handleTimeUpdate = () => {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
+    const session = wrappedSession.current;
+    if (!session || session.path !== currentTrack.path) return;
+    const delta = audio.currentTime - session.lastAudioTime;
+    session.lastAudioTime = audio.currentTime;
+    if (audio.paused || delta <= 0 || delta > 2) return;
+    const countedPlay = !session.countedPlay && session.seconds + delta >= 30;
+    session.seconds += delta;
+    if (countedPlay) session.countedPlay = true;
+    const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay);
+    setWrappedState(nextWrappedState);
+    persistState({ wrapped: nextWrappedState });
     if (Date.now() - lastPositionSave.current < 1000) return;
     lastPositionSave.current = Date.now();
     savePlayback(currentTrack, audio.currentTime);
+  };
+
+  const localDayKey = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   };
 
   return (
@@ -288,14 +320,36 @@ export function App() {
       </header>
 
       <nav className="playlist-nav" aria-label="Library and playlists">
-        <button className={!activePlaylist ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setActivePlaylistId(null); setAddingTracks(false); }}>LIBRARY</button>
+        <button className={!showWrapped && !activePlaylist ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowWrapped(false); setActivePlaylistId(null); setAddingTracks(false); }}>LIBRARY</button>
         {playlists.map((playlist) => (
-          <button className={activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => { setActivePlaylistId(playlist.id); setAddingTracks(false); }}>
+          <button className={!showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => { setShowWrapped(false); setActivePlaylistId(playlist.id); setAddingTracks(false); }}>
             {playlist.name}
           </button>
         ))}
+        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => setShowWrapped(true)}>WRAPPED</button>
       </nav>
 
+      {showWrapped ? (
+        <section className="wrapped-panel">
+          <p className="eyebrow">MP3FY WRAPPED</p>
+          <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
+          <p className="wrapped-summary">Listening is counted while a track is audible. A play qualifies after 30 seconds.</p>
+          <div className="wrapped-grid">
+            <div className="wrapped-card">
+              <p className="now-playing-label">TOP TRACKS</p>
+              {wrappedTopTracks.length ? (
+                <ol className="wrapped-list">
+                  {wrappedTopTracks.map((track) => <li key={track.path}><span>{track.title}<small>{track.artist || 'Unknown artist'}</small></span><strong>{Math.floor(track.listeningSeconds / 60)} min</strong></li>)}
+                </ol>
+              ) : <p className="empty-state">Play music to start building Wrapped.</p>}
+            </div>
+            <div className="wrapped-card">
+              <p className="now-playing-label">BEST DAYS</p>
+              {Object.entries(wrappedState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="library-panel">
         <div className="library-toolbar">
           <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPath || 'Choose a folder containing MP3 files to begin.')}</p>
@@ -343,6 +397,7 @@ export function App() {
           </ul>
         ) : null}
       </section>
+      )}
 
       {showQueue ? (
         <aside className="queue-panel">
