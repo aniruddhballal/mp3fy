@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdtemp, mkdir, copyFile, readFile, writeFile, rm } = require('node:fs/promises');
+const { mkdtemp, mkdir, copyFile, readFile, writeFile, rm, readdir } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
@@ -34,13 +34,31 @@ async function launch(profile) {
   child.stdout.on('data', data => { logs += data; });
   child.stderr.on('data', data => { logs += data; });
   let ws;
+  const waitForSubprocesses = async () => {
+    if (process.platform !== 'linux') return;
+    // Chromium helpers can finish writing caches after the launcher exits.
+    // Wait for this isolated process group before deleting its profile.
+    await until(async () => {
+      const processes = await readdir('/proc');
+      const states = await Promise.all(processes.filter(pid => /^\d+$/.test(pid)).map(async pid => {
+        try {
+          const stat = await readFile(`/proc/${pid}/stat`, 'utf8');
+          const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+          return Number(fields[2]) === child.pid && fields[0] !== 'Z';
+        } catch { return false; }
+      }));
+      return !states.some(Boolean);
+    }, 'Electron subprocess shutdown');
+  };
   const stop = async () => {
     ws?.close();
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const exited = once(child, 'exit');
-    if (process.platform === 'win32') child.kill();
-    else process.kill(-child.pid, 'SIGINT');
-    await exited;
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit');
+      if (process.platform === 'win32') child.kill();
+      else process.kill(-child.pid, 'SIGINT');
+      await exited;
+    }
+    await waitForSubprocesses();
   };
   try {
     const port = await until(() => {
@@ -74,6 +92,7 @@ async function launch(profile) {
       void call('Page.close');
       await until(() => child.exitCode !== null || child.signalCode !== null, 'normal window close');
       ws.close();
+      await waitForSubprocesses();
     };
     return { evaluate, call, stop, closeWindow, child };
   } catch (error) {
