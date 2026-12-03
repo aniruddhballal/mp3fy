@@ -1720,6 +1720,15 @@ input:focus-visible {
   justify-self: center;
 }
 
+.track-row > .play-hint {
+  opacity: 0;
+}
+
+.track-row:hover > .play-hint,
+.track-row:focus-visible > .play-hint {
+  opacity: 1;
+}
+
 .track-columns > .track-album,
 .track-row > .track-album {
   padding-left: 32px;
