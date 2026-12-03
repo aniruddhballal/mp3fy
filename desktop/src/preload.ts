@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DesktopAppState } from './library/types';
 
 contextBridge.exposeInMainWorld('mp3fyDesktop', {
@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   saveState: (state: DesktopAppState) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
   exportWrapped: (contents: string) => ipcRenderer.invoke('wrapped:export', contents) as Promise<string | null>,
   importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
+  getPathForFile: (file: File) => webUtils.getPathForFile(file),
 });

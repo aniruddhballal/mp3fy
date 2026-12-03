@@ -51,6 +51,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
+  const [isDragActive, setIsDragActive] = useState(false);
   const [error, setError] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,6 +112,27 @@ export function App() {
       if (result) applyScan(result);
     } catch (scanError) {
       setError(scanError instanceof Error ? scanError.message : 'Could not scan that folder.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDrop = async (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setIsDragActive(false);
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    const droppedPath = desktop.getPathForFile(file);
+    if (!droppedPath) {
+      setError('Could not read the dropped folder.');
+      return;
+    }
+    setIsLoading(true);
+    setError('');
+    try {
+      applyScan(await desktop.scanFolder(droppedPath));
+    } catch (scanError) {
+      setError(scanError instanceof Error ? 'Drop a folder containing MP3 files.' : 'Could not scan the dropped folder.');
     } finally {
       setIsLoading(false);
     }
@@ -357,7 +379,14 @@ export function App() {
   });
 
   return (
-    <main className="app-shell">
+    <main
+      className={isDragActive ? 'app-shell drag-active' : 'app-shell'}
+      onDragEnter={(event) => { event.preventDefault(); setIsDragActive(true); }}
+      onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
+      onDragLeave={(event) => { if (event.currentTarget === event.target) setIsDragActive(false); }}
+      onDrop={(event) => { void handleDrop(event); }}
+    >
+      {isDragActive ? <div className="drop-overlay">DROP MUSIC FOLDER TO OPEN</div> : null}
       <header className="app-header">
         <div>
           <p className="eyebrow">DESKTOP EDITION</p>

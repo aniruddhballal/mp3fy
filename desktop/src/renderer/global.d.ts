@@ -12,6 +12,7 @@ declare global {
       saveState: (state: DesktopAppState) => Promise<void>;
       exportWrapped: (contents: string) => Promise<string | null>;
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
+      getPathForFile: (file: File) => string;
     };
   }
 }
