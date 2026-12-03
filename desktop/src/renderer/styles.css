@@ -1346,10 +1346,17 @@ input:focus-visible {
 }
 
 .desktop-sidebar .nav-item {
+  display: flex;
   width: 100%;
+  align-items: center;
+  gap: 10px;
   border: 0;
   padding: 10px 9px;
   text-align: left;
+}
+
+.desktop-sidebar .nav-item .icon-svg {
+  flex: 0 0 auto;
 }
 
 .sidebar-actions {

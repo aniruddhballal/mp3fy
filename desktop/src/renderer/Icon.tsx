@@ -7,6 +7,7 @@ export type IconName =
   | 'download'
   | 'edit'
   | 'folder'
+  | 'home'
   | 'image'
   | 'list'
   | 'music'
@@ -29,6 +30,7 @@ const paths: Record<IconName, string[]> = {
   download: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
   edit: ['M4 20h4L19 9l-4-4L4 16v4Z', 'm13.5 6.5 4 4'],
   folder: ['M3 6h6l2 2h10v11H3V6Z'],
+  home: ['m3 11 9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   image: ['M4 5h16v14H4V5Z', 'm4 16 5-5 4 4 3-3 4 4', 'M9 9h.01'],
   list: ['M5 6h14', 'M5 12h14', 'M5 18h14', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
   music: ['M9 18V5l10-2v13', 'M9 9l10-2', 'M6 18a3 3 0 1 0 3 3', 'M16 16a3 3 0 1 0 3 3'],

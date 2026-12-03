@@ -574,13 +574,13 @@ export function App() {
         <div className="sidebar-brand"><span className="sidebar-mark">mp3fy</span><span className="sidebar-edition">DESKTOP</span></div>
         <p className="sidebar-label">LIBRARY</p>
         <nav className="playlist-nav" aria-label="Library and playlists">
-          <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}>HOME</button>
+          <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}><Icon name="home" size={15} /><span>HOME</span></button>
           {playlists.map((playlist) => (
             <button className={!showHome && !showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
-              {playlist.name}
+              <Icon name="music" size={15} /><span>{playlist.name}</span>
             </button>
           ))}
-          <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
+          <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}><Icon name="timer" size={15} /><span>WRAPPED</span></button>
         </nav>
         <div className="sidebar-actions">
           <button className="icon-action" type="button" onClick={createPlaylist} aria-label="Create playlist" title="Create playlist"><Icon name="music" /><Icon name="add" /><span className="sr-only">Create playlist</span></button>
