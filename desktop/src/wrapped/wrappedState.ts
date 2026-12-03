@@ -44,6 +44,22 @@ export function topWrappedTracks(state: DesktopWrappedState, limit = 5) {
     .slice(0, limit);
 }
 
+export function topWrappedArtists(state: DesktopWrappedState, limit = 5) {
+  const artists = new Map<string, { artist: string; listeningSeconds: number; plays: number }>();
+  for (const total of Object.values(state.trackTotals)) {
+    const key = total.artist.trim().toLocaleLowerCase() || 'unknown artist';
+    const previous = artists.get(key) ?? { artist: total.artist || 'Unknown artist', listeningSeconds: 0, plays: 0 };
+    artists.set(key, {
+      artist: previous.artist,
+      listeningSeconds: previous.listeningSeconds + total.listeningSeconds,
+      plays: previous.plays + total.plays,
+    });
+  }
+  return [...artists.values()]
+    .sort((a, b) => b.listeningSeconds - a.listeningSeconds || b.plays - a.plays || a.artist.localeCompare(b.artist))
+    .slice(0, limit);
+}
+
 export function totalWrappedSeconds(state: DesktopWrappedState) {
   return Object.values(state.dailySeconds).reduce((total, seconds) => total + seconds, 0);
 }

@@ -3,7 +3,7 @@ import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult }
 import { filterTracks } from '../library/search';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
@@ -78,6 +78,7 @@ export function App() {
   const filteredTracks = filterTracks(tracksToRender, searchQuery);
   const wrappedTotalSeconds = totalWrappedSeconds(wrappedState);
   const wrappedTopTracks = topWrappedTracks(wrappedState);
+  const wrappedTopArtists = topWrappedArtists(wrappedState);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -526,6 +527,10 @@ export function App() {
             <div className="wrapped-card">
               <p className="now-playing-label">BEST DAYS</p>
               {Object.entries(wrappedState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
+            </div>
+            <div className="wrapped-card">
+              <p className="now-playing-label">TOP ARTISTS</p>
+              {wrappedTopArtists.length ? wrappedTopArtists.map((artist) => <p className="wrapped-day" key={artist.artist}><span>{artist.artist}</span><strong>{Math.floor(artist.listeningSeconds / 60)} min</strong></p>) : <p className="empty-state">Play music to start ranking artists.</p>}
             </div>
           </div>
         </section>

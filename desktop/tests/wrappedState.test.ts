@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds } from '../src/wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds } from '../src/wrapped/wrappedState';
 import type { DesktopTrack } from '../src/library/types';
 
 const track: DesktopTrack = {
@@ -27,4 +27,18 @@ test('ranks Wrapped tracks by listening time', () => {
   let state = recordListening(EMPTY_WRAPPED_STATE, track, 10, '2026-12-03');
   state = recordListening(state, second, 20, '2026-12-03');
   assert.equal(topWrappedTracks(state)[0].title, 'Other');
+});
+
+test('aggregates Wrapped artists across their tracks', () => {
+  const ranked = topWrappedArtists({
+    trackTotals: {
+      one: { title: 'One', artist: 'Artist', listeningSeconds: 20, plays: 1 },
+      two: { title: 'Two', artist: 'artist', listeningSeconds: 30, plays: 2 },
+      three: { title: 'Three', artist: 'Other', listeningSeconds: 40, plays: 1 },
+    },
+    dailySeconds: {},
+  });
+  assert.equal(ranked[0].artist, 'Artist');
+  assert.equal(ranked[0].listeningSeconds, 50);
+  assert.equal(ranked[1].artist, 'Other');
 });
