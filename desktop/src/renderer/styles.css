@@ -1143,6 +1143,11 @@ input:focus-visible {
   color: #000000;
 }
 
+.track-row:hover:not(:disabled) .track-secondary,
+.track-row:hover:not(:disabled) .play-hint {
+  color: inherit;
+}
+
 .playlist-track-action {
   flex-basis: 64px;
 }
