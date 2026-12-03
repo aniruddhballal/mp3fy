@@ -307,7 +307,7 @@ export function App() {
   };
 
   const clearQueue = () => {
-    if (!currentTrack) return;
+    if (!currentTrack || !window.confirm('Clear the upcoming queue? The current song will remain.')) return;
     const nextQueuePaths = [currentTrack.path];
     setQueuePaths(nextQueuePaths);
     setQueueIndex(0);
@@ -604,7 +604,7 @@ export function App() {
           <div className="player-hero-art">{currentTrack.artworkUri ? <img src={currentTrack.artworkUri} alt="" /> : <span>mp3fy</span>}</div>
           <div className="player-screen-copy"><p className="eyebrow">{activePlaylist?.name || 'LOCAL MUSIC'}</p><h2>{currentTrack.title}</h2>{currentTrack.artist ? <p>{currentTrack.artist}</p> : null}{currentTrack.album ? <small>{currentTrack.album}{currentTrack.trackNumber ? ` · #${currentTrack.trackNumber}` : ''}</small> : null}</div>
           <div className="custom-progress"><input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={(event) => seekTo(Number(event.target.value))} disabled={!duration} aria-label="Song progress" /><div><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div></div>
-          <div className="player-screen-controls"><button className="control-button" type="button" onClick={playPrevious}>PREV</button><button className="control-button primary" type="button" onClick={togglePlayback}>{isPlaying ? 'PAUSE' : 'PLAY'}</button><button className="control-button" type="button" onClick={playNext}>NEXT</button><button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button></div>
+          <div className="player-screen-controls"><button className="control-button" type="button" onClick={changePlaybackMode}>ORDER: {playbackModeLabel(mode)}</button><button className="control-button" type="button" onClick={playPrevious}>PREV</button><button className="control-button primary" type="button" onClick={togglePlayback}>{isPlaying ? 'PAUSE' : 'PLAY'}</button><button className="control-button" type="button" onClick={playNext}>NEXT</button><button className="control-button" type="button" onClick={toggleRepeatMode}>REPEAT: {repeatMode === 'all' ? 'ALL' : 'ONE'}</button><button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button></div>
         </section>
       ) : showHome ? (
         <section className="home-panel">
@@ -749,7 +749,7 @@ export function App() {
         </aside>
       ) : null}
 
-      <footer className="player-bar">
+      <footer className={showPlayer ? 'player-bar player-bar-hidden' : 'player-bar'}>
         <div className="now-playing">
           {currentTrack?.artworkUri ? <img className="player-artwork" src={currentTrack.artworkUri} alt="" /> : null}
           <div>
