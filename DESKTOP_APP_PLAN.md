@@ -1,15 +1,54 @@
-# mp3fy Desktop App
+# mp3fy Desktop App Plan
 
-mp3fy should become a **cross-platform desktop app** in addition to the existing Android app.
+mp3fy will remain an Android app and gain a separate cross-platform desktop app in the same repository.
 
-## Target platforms
+## Platform priority
 
-- Windows — required
-- Ubuntu/Linux - required
-- macOS - optional, if practical
+1. Windows
+2. Ubuntu/Linux
+3. macOS, if practical
 
-## Product direction
+## Technical direction
 
-The desktop app should provide the same experience and feature set as the Android app wherever possible, ideally with exact feature parity. It should remain a local MP3 player and preserve the existing app's behavior and data expectations.
+Build the desktop app with **Electron + React + TypeScript**. Use Electron Forge for development, packaging, installers, and release artifacts.
 
-The desktop version will have a separate implementation/code path from the Android app. Desktop-specific files and integrations should be maintained separately rather than treating the Android implementation as the desktop implementation.
+Electron is preferred because it keeps the desktop implementation in the existing JavaScript/TypeScript ecosystem, supports Windows/Linux/macOS from one desktop codebase, and provides mature filesystem and desktop-process integration. Tauri is a possible future alternative if application size becomes more important than avoiding a Rust native layer.
+
+Do not use React Native Windows as the primary desktop strategy: Windows and macOS have separate React Native implementations, while Ubuntu would require another platform implementation.
+
+## Repository/code structure
+
+Keep the current Expo/React Native Android app intact initially. Add the desktop implementation under its own top-level directory:
+
+```text
+desktop/
+  src/main/       Electron main process and OS integration
+  src/preload/    Typed, restricted IPC bridge
+  src/renderer/   React + TypeScript desktop UI
+  src/platform/   Windows/Linux/macOS adapters
+  src/library/    Desktop scanning and metadata services
+  src/playback/   Desktop playback services
+  src/storage/    Desktop persistence and migrations
+```
+
+The renderer must not access Node or the filesystem directly. Desktop capabilities should go through a typed preload/main-process API. Platform-specific behavior belongs behind adapters.
+
+## Sharing Android logic
+
+Do not perform a large Android refactor before desktop work begins. Rewrite the desktop UI and desktop platform services separately, then extract only genuinely platform-neutral logic into a future `packages/shared/` directory.
+
+Good sharing candidates include domain types, queue/playback-order rules, playlist models, Wrapped calculations, validation, and serialization. Do not share files that depend on React Native, Expo, Android URIs, Android permissions, or Android audio APIs.
+
+## Installation and releases
+
+- Windows: signed `.exe` installer first; portable ZIP can be added later.
+- Ubuntu/Linux: `.deb` first, with AppImage as a convenient distribution option.
+- macOS: `.dmg` when macOS support is activated; signing and notarization will be required for polished distribution.
+
+Build each target on its native CI runner: Windows on Windows, Linux on Ubuntu, and macOS on macOS. Keep desktop release artifacts and configuration inside this repository. Do not make users run patch scripts or modify another installed application.
+
+## SpotX codewise lesson
+
+SpotX is useful as an example of cross-platform organization: it has separate Windows PowerShell and Linux/macOS Bash implementations, detects the platform and installation layout, handles version differences, and has platform-specific packaging/update behavior. It is not a model for mp3fy's application architecture because it patches an existing installed client.
+
+References: [SpotX](https://github.com/SpotX-Official/SpotX), [SpotX-Bash](https://github.com/SpotX-Official/SpotX-Bash), [Electron Forge](https://www.electronforge.io/).
