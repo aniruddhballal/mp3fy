@@ -1719,6 +1719,11 @@ input:focus-visible {
   justify-self: center;
 }
 
+.track-columns > .track-album,
+.track-row > .track-album {
+  padding-left: 20px;
+}
+
 .track-columns .column-sort {
   display: inline-flex;
   align-items: center;
