@@ -18,7 +18,7 @@
 
 ## Current desktop slices
 
-- Folder scanning, MP3 metadata/artwork, playback, playback persistence, playlists, queue ordering/repeat/shuffle, search, Wrapped tracking, Wrapped backup import/export, and keyboard/media shortcuts.
+- Folder scanning, multiple-folder persistence/removal, MP3 metadata/artwork, playback, playback persistence, playlists with artwork and ordering controls, queue ordering/repeat/shuffle, search, synced LRCLIB lyrics, Wrapped tracking with artist summaries, Wrapped backup import/export, keyboard shortcuts, and global media-key controls.
 - Each feature should be kept in a focused commit so a previous stage can be tested or reverted.
 
 ## Validation
