@@ -7,7 +7,7 @@
   "private": true,
   "main": ".vite/build/main.js",
   "scripts": {
-    "start": "electron-forge start",
+    "start": "node scripts/start.cjs",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "make:ubuntu": "electron-forge make --platform=linux --arch=x64",

@@ -4,12 +4,16 @@ The Windows, Ubuntu/Linux, and macOS targets share the same Electron main/preloa
 
 ## Development
 
-Use Node.js 22.12 or newer. From `desktop/`:
+From `desktop/`:
 
 ```sh
 npm ci
 npm start
 ```
+
+`npm start` also works from the repository root. The launcher automatically uses Node 22 when the system Node is older than 22.12, without replacing your system installation. The first such launch requires internet to download that runtime; npm caches it for later launches. It also removes an inherited `ELECTRON_RUN_AS_NODE` setting so Electron opens a window normally. Keep Node 22.12 or newer for running the build and test commands directly.
+
+The root Android development server is available with `npm run start:mobile`.
 
 The desktop app includes local MP3 folders, metadata/artwork, playback and editable queues, playlists, search, synced lyrics, Wrapped history, and backup import/export. Desktop state is stored in Electron's per-user app data directory; music files are read only.
 

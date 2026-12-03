@@ -6,6 +6,8 @@ The app will not download music, create MP3 files, identify songs, or access sto
 
 ## Current status
 
+For the desktop app, run `npm start` from this repository or its `desktop/` directory. The launcher handles the required Node runtime automatically; see [desktop/README.md](desktop/README.md). To start the Android Expo development server, use `npm run start:mobile`.
+
 The current source includes Android folder selection, recursive MP3 discovery, persistent selected folders, custom playlists, search, local playback, seeking, previous/next controls, four playback orders, repeat-all, repeat-one, an editable playing queue, embedded album artwork, ID3 title/artist/album/track metadata, on-demand LRCLIB lyrics with time-synced display, background controls, and loading feedback during folder operations. It restores the last song, playback source, playback position, and queue after reopening, showing the folders home screen with the mini player at the bottom, ready to continue when the user presses Play. A queue stays within the folder or custom playlist from which playback started. mp3fy Wrapped shows listening time and top artists and songs for a day, week, month, year, or all time, including retained historical periods.
 
 The folder list, folder artwork locations, and discovered track list are saved in app storage. On later launches, the saved library appears as soon as it is read; a scan then refreshes it for files added or removed since the last launch. Adding or removing a folder also updates the saved library. The first launch after upgrading from an older build still needs one full scan to create this snapshot.
@@ -156,7 +158,7 @@ adb install -r mp3fy.apk
 The app requires a custom native Android build for the folder picker, storage scanning, and background playback configuration. Expo Go alone is not sufficient for the complete app.
 
 ```bash
-npm start
+npm run start:mobile
 npx expo run:android
 ```
 
