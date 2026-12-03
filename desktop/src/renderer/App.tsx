@@ -4,6 +4,7 @@ import { filterTracks } from '../library/search';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
+import { playbackShortcut } from './shortcuts';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
@@ -51,6 +52,7 @@ export function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
   const [error, setError] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const persistState = (changes: Partial<DesktopAppState>) => {
     const next = { ...appState.current, ...changes };
@@ -338,6 +340,22 @@ export function App() {
     }
   };
 
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTextEntry = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
+      const action = playbackShortcut(event);
+      if (!action || (isTextEntry && action !== 'focus-search')) return;
+      event.preventDefault();
+      if (action === 'toggle') togglePlayback();
+      if (action === 'next') playNext();
+      if (action === 'previous') playPrevious();
+      if (action === 'focus-search') searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  });
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -392,7 +410,7 @@ export function App() {
       <section className="library-panel">
         <div className="library-toolbar">
           <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPath || 'Choose a folder containing MP3 files to begin.')}</p>
-          <input className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
+          <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
               <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
