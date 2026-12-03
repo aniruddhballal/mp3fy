@@ -1,3 +1,4 @@
+import { saveThroughBridge } from '../storage/saveBridge';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
@@ -92,7 +93,7 @@ export function App() {
   const persistState = useCallback((changes: Partial<DesktopAppState>) => {
     const next = { ...appState.current, ...changes };
     appState.current = next;
-    void desktop.saveState(changes).catch(() => undefined);
+    void saveThroughBridge(desktop, next, changes).catch(() => setError('Could not save your library or listening history. Check available disk space and restart the app.'));
   }, [desktop]);
 
   const activePlaylist = playlists.find((playlist) => playlist.id === activePlaylistId) ?? null;

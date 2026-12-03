@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   chooseImage: () => ipcRenderer.invoke('library:choose-image') as Promise<string | null>,
   getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,
   saveState: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
+  saveStatePatch: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state-patch', state) as Promise<void>,
   exportWrapped: (contents: string) => ipcRenderer.invoke('wrapped:export', contents) as Promise<string | null>,
   importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
   getPathForFile: (file: File) => webUtils.getPathForFile(file),

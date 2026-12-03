@@ -14,6 +14,7 @@ declare global {
       chooseImage: () => Promise<string | null>;
       getState: () => Promise<DesktopAppState>;
       saveState: (state: Partial<DesktopAppState>) => Promise<void>;
+      saveStatePatch?: (state: Partial<DesktopAppState>) => Promise<void>;
       exportWrapped: (contents: string) => Promise<string | null>;
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
       getPathForFile: (file: File) => string;

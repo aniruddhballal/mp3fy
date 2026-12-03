@@ -105,6 +105,7 @@ ipcMain.handle('library:choose-image', async () => {
 });
 
 ipcMain.handle('app:get-state', () => loadAppState());
+ipcMain.handle('app:save-state-patch', async (_event, state: unknown) => saveAppState(state));
 ipcMain.handle('app:save-state', async (_event, state: unknown) => saveAppState(state));
 
 ipcMain.handle('wrapped:export', async (_event, contents: unknown) => {
