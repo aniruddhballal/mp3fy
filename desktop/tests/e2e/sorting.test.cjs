@@ -111,12 +111,24 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await until(() => evaluate(`document.querySelector('.app-header h1').textContent==='Saved selection'`), 'playlist heading');
     assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '2 TRACKS');
     assert.equal(await evaluate(`document.querySelector('.library-toolbar').textContent.includes('Saved selection')`), false);
+    assert.equal(await evaluate(`document.querySelector('.app-header').contains(document.querySelector('[aria-label="Search library"]'))`), true);
     await assertSinglePlaybackControls();
 
     await openFolder('Single album');
     assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '4 TRACKS');
-    assert.equal(await evaluate(`document.querySelector('.library-toolbar').textContent.includes('Single album')`), false);
+    assert.equal(await evaluate(`document.querySelector('.library-toolbar')`), null);
+    assert.equal(await evaluate(`document.querySelector('.app-header').contains(document.querySelector('[aria-label="Search library"]'))`), true);
     await assertSinglePlaybackControls();
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="title"]').textContent`), 'TITLE');
+    assert.equal(await evaluate(`document.querySelector('.track-columns').firstElementChild.querySelector('[data-sort-field="trackNumber"]')!==null`), true);
+    assert.equal(await evaluate(`document.querySelector('.track-row').firstElementChild.className`), 'track-leading');
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .track-number')).opacity`), '1');
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .play-hint')).opacity`), '0');
+    const firstRow = await running.call('DOM.querySelector', { nodeId: documentNode.result.root.nodeId, selector: '.track-row' });
+    await running.call('CSS.forcePseudoState', { nodeId: firstRow.result.nodeId, forcedPseudoClasses: ['hover'] });
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .track-number')).opacity`), '0');
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .play-hint')).opacity`), '1');
+    await running.call('CSS.forcePseudoState', { nodeId: firstRow.result.nodeId, forcedPseudoClasses: [] });
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), false);
     await header('title');

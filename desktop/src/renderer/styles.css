@@ -1454,6 +1454,7 @@ input:focus-visible {
 
 .desktop-workspace .app-header {
   flex: 0 0 auto;
+  align-items: center;
   min-height: 86px;
   padding: 18px 26px 14px;
 }
@@ -1468,8 +1469,21 @@ input:focus-visible {
 
 .page-heading {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.page-header-actions .search-input {
+  width: clamp(140px, 20vw, 280px);
   min-width: 0;
 }
 
@@ -1715,7 +1729,7 @@ input:focus-visible {
 .track-columns,
 .track-list .track-row {
   display: grid;
-  grid-template-columns: 28px 42px minmax(0, 1.2fr) 36px minmax(0, 1fr) 56px;
+  grid-template-columns: 28px 42px minmax(0, 1.2fr) minmax(0, 1fr) 56px;
   padding-right: 24px;
   min-width: 0;
   align-items: center;
@@ -1729,19 +1743,38 @@ input:focus-visible {
   letter-spacing: 0.12em;
 }
 
-.track-row > .play-hint,
-.track-row > .playing-bars {
-  margin-left: 0;
+.track-leading {
+  display: grid;
+  min-height: 24px;
+  place-items: center;
+}
+
+.track-leading > * {
+  grid-area: 1 / 1;
+}
+
+.track-leading > .play-hint {
+  margin: 0;
   justify-self: center;
 }
 
-.track-row > .play-hint {
+.track-leading > .track-number,
+.track-columns > .track-number {
+  text-align: center;
+}
+
+.track-leading > .play-hint {
   opacity: 0;
 }
 
-.track-row:hover > .play-hint,
-.track-row:focus-visible > .play-hint {
+.track-row:hover .play-hint,
+.track-row:focus-visible .play-hint {
   opacity: 1;
+}
+
+.track-row:hover .track-leading > .track-number,
+.track-row:focus-visible .track-leading > .track-number {
+  opacity: 0;
 }
 
 .track-columns > .track-album,
@@ -1847,7 +1880,7 @@ input:focus-visible {
 @container (max-width: 680px) {
   .track-columns,
   .track-list .track-row {
-    grid-template-columns: 28px 42px minmax(0, 1fr) 36px 56px;
+    grid-template-columns: 28px 42px minmax(0, 1fr) 56px;
   }
 
   .track-album {
@@ -1862,9 +1895,6 @@ input:focus-visible {
     gap: 8px;
   }
 
-  .track-number {
-    display: none;
-  }
 }
 
 .queue-remove {

@@ -655,7 +655,10 @@ export function App() {
             {pageArtwork ? <img className="page-artwork" src={pageArtwork} alt="" /> : null}
             <h1>{pageTitle}</h1>
           </div>
-          {showHome ? <div className="workspace-status">{tracks.length} TRACKS <span>·</span> {folderPaths.length} FOLDERS</div> : !showWrapped ? <div className="workspace-status">{visibleTracks.length} TRACKS</div> : null}
+          <div className="page-header-actions">
+            {!showHome && !showWrapped ? <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" /> : null}
+            {showHome ? <div className="workspace-status">{tracks.length} TRACKS <span>·</span> {folderPaths.length} FOLDERS</div> : !showWrapped ? <div className="workspace-status">{visibleTracks.length} TRACKS</div> : null}
+          </div>
         </header>
 
         <div className={showQueue || showLyrics ? 'workspace-layout with-context' : 'workspace-layout'}>
@@ -699,17 +702,16 @@ export function App() {
         </section>
       ) : (
       <section className="library-panel">
-        <div className="library-toolbar">
-          <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
-          {activePlaylist ? (
+        {activePlaylist ? (
+          <div className="library-toolbar">
             <div className="playlist-actions">
               <button className="icon-button" type="button" onClick={() => setAddingTracks((current) => !current)} aria-label={addingTracks ? 'Finish adding songs' : 'Add songs'} title={addingTracks ? 'Finish adding songs' : 'Add songs'}><Icon name={addingTracks ? 'check' : 'add'} /></button>
               <button className="icon-button" type="button" onClick={renamePlaylist} aria-label="Rename playlist" title="Rename playlist"><Icon name="edit" /></button>
               <button className="icon-button" type="button" onClick={() => void changePlaylistImage()} aria-label="Change playlist artwork" title="Change playlist artwork"><Icon name="image" /></button>
               <button className="icon-button danger" type="button" onClick={deletePlaylist} aria-label="Delete playlist" title="Delete playlist"><Icon name="close" /></button>
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         {error ? <p className="error-message">{error}</p> : null}
         {!folderPaths.length && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
         {activePlaylist && !tracksToRender.length && !addingTracks ? <p className="empty-state">This playlist is empty. Use ADD SONGS to fill it.</p> : null}
@@ -718,10 +720,9 @@ export function App() {
         {filteredTracks.length ? (
           <>
           <div className="track-columns">
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-            <SortHeader field="title" label="song title" text="TITLE / ARTIST" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'title', originalListSort))} />
             <span className="track-number"><SortHeader field="trackNumber" label="track number" text="#" sort={listSort} disabled={!trackNumberSortAvailable} onSort={() => changeListSort(nextHeaderSort(listSort, 'trackNumber', originalListSort))} /></span>
+            <span aria-hidden="true" />
+            <SortHeader field="title" label="song title" text="TITLE" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'title', originalListSort))} />
             <span className="track-album"><SortHeader field="album" label="album title" text="ALBUM" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'album', originalListSort))} /></span>
             <span className="track-duration" aria-hidden="true">TIME</span>
           </div>
@@ -735,13 +736,17 @@ export function App() {
                     type="button"
                     onClick={() => playTrack(track)}
                   >
-                    {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <span className="play-hint" aria-hidden="true">▶</span>}
+                    <span className="track-leading">
+                      {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <>
+                        <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
+                        <span className="play-hint" aria-hidden="true">▶</span>
+                      </>}
+                    </span>
                     {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
                     <span className="track-copy">
                       <span>{track.title}</span>
                       <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
                     </span>
-                    <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
                     <span className="track-album" title={track.album}>{track.album || '—'}</span>
                     <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
                   </button>
