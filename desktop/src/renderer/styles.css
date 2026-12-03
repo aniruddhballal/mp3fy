@@ -250,6 +250,36 @@ button:disabled {
   gap: 16px;
 }
 
+.folder-list {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.folder-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #6c6c65;
+  font-size: 12px;
+}
+
+.folder-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-chip button {
+  flex: 0 0 auto;
+  background: transparent;
+  color: #9a2424;
+  font-size: 10px;
+  padding: 2px 4px;
+}
+
 .search-input {
   width: min(280px, 35%);
   border: 1px solid #d3d3cd;

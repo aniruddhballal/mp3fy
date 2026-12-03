@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
 import { movePlaylistTrack } from '../library/playlistModel';
+import { isTrackInFolder } from '../library/folderPaths';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
@@ -130,6 +131,23 @@ export function App() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const removeFolder = (folderToRemove: string) => {
+    const nextFolderPaths = folderPaths.filter((folder) => folder !== folderToRemove);
+    const nextTracks = tracks.filter((track) => !isTrackInFolder(track.path, folderToRemove));
+    const nextPathStillLoaded = currentTrack && nextTracks.some((track) => track.path === currentTrack.path);
+    if (!nextPathStillLoaded) {
+      audioRef.current?.pause();
+      setCurrentTrack(null);
+      setIsPlaying(false);
+      setQueuePaths([]);
+      setQueueIndex(-1);
+      persistState({ playback: null });
+    }
+    setFolderPaths(nextFolderPaths);
+    setTracks(nextTracks);
+    persistState({ selectedFolderPath: nextFolderPaths[0] ?? null, selectedFolderPaths: nextFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
   };
 
   const handleDrop = async (event: React.DragEvent<HTMLElement>) => {
@@ -499,7 +517,7 @@ export function App() {
       ) : (
       <section className="library-panel">
         <div className="library-toolbar">
-          <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPaths.join(' • ') || 'Choose a folder containing MP3 files to begin.')}</p>
+          {activePlaylist ? <p className="folder-label">Playlist: {activePlaylist.name}</p> : folderPaths.length ? <div className="folder-list">{folderPaths.map((folder) => <div className="folder-chip" key={folder}><span title={folder}>{folder}</span><button type="button" onClick={() => removeFolder(folder)} aria-label={`Remove folder ${folder}`}>REMOVE</button></div>)}</div> : <p className="folder-label">Choose a folder containing MP3 files to begin.</p>}
           <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
