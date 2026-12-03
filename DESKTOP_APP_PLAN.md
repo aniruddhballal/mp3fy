@@ -39,6 +39,12 @@ Do not perform a large Android refactor before desktop work begins. Rewrite the 
 
 Good sharing candidates include domain types, queue/playback-order rules, playlist models, Wrapped calculations, validation, and serialization. Do not share files that depend on React Native, Expo, Android URIs, Android permissions, or Android audio APIs.
 
+## Windows kickoff defaults
+
+Start with a Windows 10/11 x64 build and a user-level `.exe` installer. The first vertical slice should prove the desktop shell, folder selection, recursive MP3 scanning, playback, and persistence before porting the remaining screens.
+
+Desktop app data belongs in Electron's per-user application-data directory, never beside the installed executable or inside the user's music folders. Android Storage Access Framework URIs cannot be reused as Windows paths; desktop library entries must use native desktop paths behind a platform-neutral library interface. Portable Wrapped JSON backup compatibility should be handled separately from library-path migration.
+
 ## Installation and releases
 
 - Windows: signed `.exe` installer first; portable ZIP can be added later.
