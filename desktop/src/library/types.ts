@@ -7,6 +7,7 @@ export type DesktopTrack = {
   artist: string;
   album: string;
   trackNumber: string;
+  durationSeconds?: number | null;
   artworkUri: string | null;
   uri: string;
 };

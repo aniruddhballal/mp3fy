@@ -1144,6 +1144,9 @@ input:focus-visible {
 }
 
 .track-row:hover:not(:disabled) .track-secondary,
+.track-row:hover:not(:disabled) .track-number,
+.track-row:hover:not(:disabled) .track-album,
+.track-row:hover:not(:disabled) .track-duration,
 .track-row:hover:not(:disabled) .play-hint {
   color: inherit;
 }
@@ -1651,6 +1654,116 @@ input:focus-visible {
 .play-hint {
   font-size: 16px;
   letter-spacing: 0;
+}
+
+.library-panel {
+  container-type: inline-size;
+}
+
+.track-columns,
+.track-list .track-row {
+  display: grid;
+  grid-template-columns: 28px 42px minmax(0, 1.2fr) minmax(0, 1fr) 56px 22px;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.track-columns {
+  border: 1px solid transparent;
+  padding: 10px 8px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.track-number,
+.track-duration {
+  color: #555555;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.track-album {
+  min-width: 0;
+  overflow: hidden;
+  color: #555555;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-columns .track-number,
+.track-columns .track-duration,
+.track-columns .track-album {
+  font-size: inherit;
+}
+
+.playing-bars {
+  display: inline-flex;
+  width: 22px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: inherit;
+}
+
+.playing-bars > span {
+  width: 3px;
+  height: 17px;
+  background: currentColor;
+  transform: scaleY(0.35);
+}
+
+.playing-bars.is-playing > span {
+  animation: playing-bar 590ms ease-in-out infinite;
+}
+
+.playing-bars.is-playing > span:nth-child(2) {
+  animation-duration: 740ms;
+  animation-direction: reverse;
+  transform: scaleY(0.85);
+}
+
+.playing-bars.is-playing > span:nth-child(3) {
+  animation-duration: 890ms;
+  transform: scaleY(0.6);
+}
+
+@keyframes playing-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playing-bars.is-playing > span {
+    animation: none;
+  }
+}
+
+@container (max-width: 680px) {
+  .track-columns,
+  .track-list .track-row {
+    grid-template-columns: 28px 42px minmax(0, 1fr) 56px 22px;
+  }
+
+  .track-album {
+    display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .track-columns,
+  .track-list .track-row {
+    grid-template-columns: 42px minmax(0, 1fr) 56px 22px;
+    gap: 8px;
+  }
+
+  .track-number {
+    display: none;
+  }
 }
 
 .queue-move,

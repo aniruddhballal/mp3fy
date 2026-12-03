@@ -9,6 +9,8 @@ import { buildQueue, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackMo
 import { playbackShortcut } from './shortcuts';
 import type { LyricsResult } from '../lyrics/lyrics';
 import { Icon } from './Icon';
+import { PlayingBars } from './PlayingBars';
+import { trackDurationLabel } from './trackPresentation';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
@@ -673,6 +675,15 @@ export function App() {
         {folderPaths.length && !tracksToRender.length && !activePlaylist && !isLoading ? <p className="empty-state">No MP3 files were found in the selected folders.</p> : null}
         {tracksToRender.length && !filteredTracks.length ? <p className="empty-state">No tracks match this search.</p> : null}
         {filteredTracks.length ? (
+          <>
+          <div className="track-columns" aria-hidden="true">
+            <span className="track-number" title="Album track number">#</span>
+            <span />
+            <span>TRACK / ARTIST</span>
+            <span className="track-album">ALBUM</span>
+            <span className="track-duration">TIME</span>
+            <span />
+          </div>
           <ul className="track-list">
             {filteredTracks.map((track) => {
               const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
@@ -683,12 +694,15 @@ export function App() {
                     type="button"
                     onClick={() => playTrack(track)}
                   >
+                    <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
                     {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
                     <span className="track-copy">
                       <span>{track.title}</span>
-                      <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' / ') || 'Unknown artist'}</span>
+                      <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
                     </span>
-                    <span className="play-hint" aria-hidden="true">▶</span>
+                    <span className="track-album" title={track.album}>{track.album || '—'}</span>
+                    <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
+                    {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <span className="play-hint" aria-hidden="true">▶</span>}
                   </button>
                   {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><Icon name={inPlaylist ? 'check' : 'add'} /></button> : null}
                   {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`} title="Move up"><Icon name="arrow-up" /></button><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`} title="Move down"><Icon name="arrow-down" /></button><button className="icon-button danger" type="button" onClick={() => updatePlaylistTracks(track.path, false)} aria-label={`Remove ${track.title} from playlist`} title="Remove from playlist"><Icon name="close" /></button></div> : null}
@@ -696,6 +710,7 @@ export function App() {
               );
             })}
           </ul>
+          </>
         ) : null}
       </section>
       )}

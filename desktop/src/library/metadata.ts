@@ -25,6 +25,7 @@ export function trackFromPath(filePath: string): DesktopTrack {
     artist: fallback.artist,
     album: '',
     trackNumber: '',
+    durationSeconds: null,
     artworkUri: null,
     uri: mediaUriForPath(filePath),
   };
@@ -47,12 +48,14 @@ export function loadTrackDetails(filePath: string): Promise<DesktopTrack> {
     const fallback = trackFromPath(filePath);
     try {
       const parsed = await parseFile(filePath, { skipCovers: false });
+      const duration = parsed.format.duration;
       return {
         ...fallback,
         title: parsed.common.title?.trim() || fallback.title,
         artist: parsed.common.artist?.trim() || fallback.artist,
         album: parsed.common.album?.trim() || '',
         trackNumber: parsed.common.trackNumber ? String(parsed.common.trackNumber) : '',
+        durationSeconds: typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? duration : null,
         artworkUri: artworkDataUri(parsed.common.picture?.[0]),
       };
     } catch {
