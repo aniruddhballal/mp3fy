@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/types';
+import { mediaUriForPath } from '../library/metadata';
 import type { PlaybackMode, RepeatMode } from '../playback/queue';
 import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappedState';
 
@@ -55,7 +56,7 @@ function parseState(value: unknown): DesktopAppState {
   return {
     selectedFolderPath: typeof state.selectedFolderPath === 'string' ? state.selectedFolderPath : null,
     selectedFolderPaths,
-    cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack) : [],
+    cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack).map((track) => ({ ...track, uri: mediaUriForPath(track.path) })) : [],
     playlists: Array.isArray(state.playlists) ? state.playlists.filter((playlist): playlist is DesktopPlaylist => validPlaylist(playlist)).map((playlist) => ({ ...playlist, imageUri: playlist.imageUri ?? null })) : [],
     playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'
       ? {
