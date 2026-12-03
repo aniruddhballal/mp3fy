@@ -1,6 +1,12 @@
-interface Window {
-  mp3fyDesktop: {
-    platform: string;
-    version: string;
-  };
+import type { FolderScanResult } from '../library/types';
+
+declare global {
+  interface Window {
+    mp3fyDesktop: {
+      platform: string;
+      version: string;
+      chooseFolder: () => Promise<FolderScanResult | null>;
+      scanFolder: (folderPath: string) => Promise<FolderScanResult>;
+    };
+  }
 }

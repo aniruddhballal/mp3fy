@@ -1,5 +1,6 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'node:path';
+import { scanFolder } from './library/scanFolder';
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -23,6 +24,22 @@ const createWindow = () => {
     void window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   }
 };
+
+ipcMain.handle('library:choose-folder', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openDirectory'],
+    title: 'Choose a music folder',
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+
+  const folderPath = result.filePaths[0];
+  return { folderPath, tracks: await scanFolder(folderPath) };
+});
+
+ipcMain.handle('library:scan-folder', async (_event, folderPath: unknown) => {
+  if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
+  return { folderPath, tracks: await scanFolder(folderPath) };
+});
 
 app.whenReady().then(() => {
   createWindow();

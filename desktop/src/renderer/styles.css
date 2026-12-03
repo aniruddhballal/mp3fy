@@ -12,8 +12,137 @@
 
 body {
   margin: 0;
-  min-width: 900px;
+  min-width: 760px;
   min-height: 100vh;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  padding: 40px 48px 0;
+}
+
+.app-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 32px;
+  padding-bottom: 32px;
+}
+
+.app-header h1 {
+  margin-bottom: 0;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  background: #161616;
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 14px 20px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.library-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #d3d3cd;
+  border-radius: 20px 20px 0 0;
+  background: #ffffff;
+  padding: 24px;
+}
+
+.folder-label,
+.empty-state,
+.error-message {
+  color: #6c6c65;
+  font-size: 14px;
+}
+
+.folder-label {
+  margin: 0 0 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error-message {
+  color: #a13232;
+}
+
+.empty-state {
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.track-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.track-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+  background: transparent;
+  color: #161616;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  padding: 15px 16px;
+  text-align: left;
+}
+
+.track-row:hover,
+.track-row.active {
+  background: #eeeeea;
+}
+
+.play-hint {
+  color: #77776f;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0 28px;
+}
+
+.now-playing-label {
+  margin: 0 0 5px;
+  color: #6c6c65;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.now-playing-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.player-bar audio {
+  width: min(440px, 50%);
 }
 
 .shell {
