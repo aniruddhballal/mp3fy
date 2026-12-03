@@ -99,6 +99,136 @@ button:disabled {
   padding: 24px;
 }
 
+.home-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #d3d3cd;
+  border-radius: 20px 20px 0 0;
+  background: #ffffff;
+  padding: 32px;
+}
+
+.home-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #161616;
+  padding-bottom: 18px;
+}
+
+.home-heading h2 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+
+.home-heading h2 span {
+  color: #9a9a91;
+}
+
+.section-heading {
+  margin: 28px 0 12px;
+  color: #6c6c65;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.folders-heading {
+  margin-top: 32px;
+}
+
+.playlist-home-list {
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.playlist-home-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  background: transparent;
+  color: #161616;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.playlist-home-row:hover,
+.folder-card:hover {
+  background: #eeeeea;
+}
+
+.playlist-home-row span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.playlist-home-row small,
+.folder-card small {
+  color: #77776f;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.playlist-home-art,
+.folder-card-art {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: #e5e5df;
+  color: #77776f;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.playlist-home-art {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  font-size: 24px;
+}
+
+.playlist-home-art img,
+.folder-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.folder-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.folder-card {
+  display: grid;
+  gap: 7px;
+  min-height: 170px;
+  border-radius: 12px;
+  background: transparent;
+  color: #161616;
+  padding: 10px;
+  text-align: left;
+}
+
+.folder-card-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+
+.home-empty {
+  color: #77776f;
+  font-size: 13px;
+  padding: 12px 0;
+}
+
 .wrapped-panel {
   flex: 1;
   min-height: 0;

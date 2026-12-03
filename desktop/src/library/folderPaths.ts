@@ -7,3 +7,8 @@ export function isTrackInFolder(trackPath: string, folderPath: string): boolean 
   const folder = normalizePath(folderPath);
   return track === folder || track.startsWith(`${folder}/`);
 }
+
+export function folderDisplayName(folderPath: string): string {
+  const normalized = folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  return normalized.split('/').pop() || folderPath;
+}

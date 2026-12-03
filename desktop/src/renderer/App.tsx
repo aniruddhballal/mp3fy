@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
 import { movePlaylistTrack } from '../library/playlistModel';
-import { isTrackInFolder } from '../library/folderPaths';
+import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
@@ -40,6 +40,9 @@ export function App() {
   const [tracks, setTracks] = useState<DesktopTrack[]>([]);
   const [playlists, setPlaylists] = useState<DesktopPlaylist[]>([]);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [activeFolderPath, setActiveFolderPath] = useState<string | null>(null);
+  const [showHome, setShowHome] = useState(true);
+  const [folderArtwork, setFolderArtwork] = useState<Record<string, string | null>>({});
   const [addingTracks, setAddingTracks] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<DesktopTrack | null>(null);
   const [queuePaths, setQueuePaths] = useState<string[]>([]);
@@ -72,7 +75,7 @@ export function App() {
   const activePlaylist = playlists.find((playlist) => playlist.id === activePlaylistId) ?? null;
   const visibleTracks = activePlaylist
     ? activePlaylist.trackPaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track))
-    : tracks;
+    : activeFolderPath ? tracks.filter((track) => isTrackInFolder(track.path, activeFolderPath)) : tracks;
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
   const filteredTracks = filterTracks(tracksToRender, searchQuery);
@@ -109,6 +112,9 @@ export function App() {
     setCurrentTrack(null);
     setIsPlaying(false);
     persistState({ selectedFolderPath: uniqueFolderPaths[0] ?? null, selectedFolderPaths: uniqueFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
+    void desktop.loadFolderArtwork(result.folderPath)
+      .then((artwork) => setFolderArtwork((current) => ({ ...current, [result.folderPath]: artwork })))
+      .catch(() => undefined);
 
     void Promise.all(result.tracks.map((track) => desktop.loadTrackDetails(track.path)))
       .then((detailedTracks) => {
@@ -126,7 +132,12 @@ export function App() {
     setError('');
     try {
       const result = await desktop.chooseFolder();
-      if (result) applyScan(result, true);
+      if (result) {
+        applyScan(result, true);
+        setShowHome(true);
+        setActiveFolderPath(null);
+        setActivePlaylistId(null);
+      }
     } catch (scanError) {
       setError(scanError instanceof Error ? scanError.message : 'Could not scan that folder.');
     } finally {
@@ -148,6 +159,11 @@ export function App() {
     }
     setFolderPaths(nextFolderPaths);
     setTracks(nextTracks);
+    setFolderArtwork((current) => {
+      const next = { ...current };
+      delete next[folderToRemove];
+      return next;
+    });
     persistState({ selectedFolderPath: nextFolderPaths[0] ?? null, selectedFolderPaths: nextFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
   };
 
@@ -283,6 +299,9 @@ export function App() {
     const nextPlaylists = [...playlists, nextPlaylist];
     setPlaylists(nextPlaylists);
     setActivePlaylistId(nextPlaylist.id);
+    setActiveFolderPath(null);
+    setShowHome(false);
+    setShowWrapped(false);
     setAddingTracks(true);
     persistState({ playlists: nextPlaylists });
   };
@@ -333,6 +352,33 @@ export function App() {
     persistState({ playlists: nextPlaylists });
   };
 
+  const openHome = () => {
+    setShowHome(true);
+    setShowWrapped(false);
+    setActivePlaylistId(null);
+    setActiveFolderPath(null);
+    setAddingTracks(false);
+    setSearchQuery('');
+  };
+
+  const openFolder = (folderPath: string) => {
+    setShowHome(false);
+    setShowWrapped(false);
+    setActivePlaylistId(null);
+    setActiveFolderPath(folderPath);
+    setAddingTracks(false);
+    setSearchQuery('');
+  };
+
+  const openPlaylist = (playlistIdToOpen: string) => {
+    setShowHome(false);
+    setShowWrapped(false);
+    setActiveFolderPath(null);
+    setActivePlaylistId(playlistIdToOpen);
+    setAddingTracks(false);
+    setSearchQuery('');
+  };
+
   useEffect(() => {
     void desktop.getState().then((state) => {
       appState.current = state;
@@ -343,6 +389,9 @@ export function App() {
       if (savedFolderPaths.length) {
         setFolderPaths(savedFolderPaths);
         setTracks(state.cachedTracks);
+        void Promise.all(savedFolderPaths.map(async (folder) => [folder, await desktop.loadFolderArtwork(folder)] as const))
+          .then((artwork) => setFolderArtwork(Object.fromEntries(artwork)))
+          .catch(() => undefined);
         void Promise.all(savedFolderPaths.map((folder) => desktop.scanFolder(folder)))
           .then((results) => applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap((result) => result.tracks) }, false, savedFolderPaths))
           .catch(() => setError('One or more saved folders are no longer available.'));
@@ -496,16 +545,30 @@ export function App() {
       </header>
 
       <nav className="playlist-nav" aria-label="Library and playlists">
-        <button className={!showWrapped && !activePlaylist ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowWrapped(false); setActivePlaylistId(null); setAddingTracks(false); }}>LIBRARY</button>
+        <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}>HOME</button>
         {playlists.map((playlist) => (
-          <button className={!showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => { setShowWrapped(false); setActivePlaylistId(playlist.id); setAddingTracks(false); }}>
+          <button className={!showHome && !showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
             {playlist.name}
           </button>
         ))}
-        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => setShowWrapped(true)}>WRAPPED</button>
+        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
       </nav>
 
-      {showWrapped ? (
+      {showHome ? (
+        <section className="home-panel">
+          <div className="home-heading">
+            <div>
+              <p className="eyebrow">YOUR LIBRARY</p>
+              <h2>{folderPaths.length} FOLDERS <span>·</span> {tracks.length} TRACKS</h2>
+            </div>
+            {currentTrack ? <button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE ({queueTracks.length})</button> : null}
+          </div>
+          <p className="section-heading">YOUR PLAYLISTS</p>
+          {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Create one from NEW PLAYLIST.</p>}
+          <p className="section-heading folders-heading">FOLDERS</p>
+          {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
+        </section>
+      ) : showWrapped ? (
         <section className="wrapped-panel">
           <p className="eyebrow">MP3FY WRAPPED</p>
           <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
@@ -537,7 +600,7 @@ export function App() {
       ) : (
       <section className="library-panel">
         <div className="library-toolbar">
-          {activePlaylist ? <div className="playlist-heading">{activePlaylist.imageUri ? <img src={activePlaylist.imageUri} alt="" /> : <span className="playlist-image-placeholder" />}<p className="folder-label">Playlist: {activePlaylist.name}</p></div> : folderPaths.length ? <div className="folder-list">{folderPaths.map((folder) => <div className="folder-chip" key={folder}><span title={folder}>{folder}</span><button type="button" onClick={() => removeFolder(folder)} aria-label={`Remove folder ${folder}`}>REMOVE</button></div>)}</div> : <p className="folder-label">Choose a folder containing MP3 files to begin.</p>}
+          {activePlaylist ? <div className="playlist-heading">{activePlaylist.imageUri ? <img src={activePlaylist.imageUri} alt="" /> : <span className="playlist-image-placeholder" />}<p className="folder-label">Playlist: {activePlaylist.name}</p></div> : activeFolderPath ? <div className="playlist-heading">{folderArtwork[activeFolderPath] ? <img src={folderArtwork[activeFolderPath] as string} alt="" /> : <span className="playlist-image-placeholder">DIR</span>}<p className="folder-label">{folderDisplayName(activeFolderPath)}</p></div> : <p className="folder-label">Choose a folder containing MP3 files to begin.</p>}
           <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">

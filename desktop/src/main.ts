@@ -7,6 +7,7 @@ import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { parseByteRange } from './library/mediaRange';
+import { loadFolderArtwork } from './library/folderArtwork';
 import { loadAppState, saveAppState } from './storage/appState';
 
 let mainWindow: BrowserWindow | null = null;
@@ -63,6 +64,11 @@ ipcMain.handle('library:scan-folder', async (_event, folderPath: unknown) => {
 ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) => {
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
   return loadTrackDetails(filePath);
+});
+
+ipcMain.handle('library:load-folder-artwork', async (_event, folderPath: unknown) => {
+  if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
+  return loadFolderArtwork(folderPath);
 });
 
 ipcMain.handle('library:choose-image', async () => {
