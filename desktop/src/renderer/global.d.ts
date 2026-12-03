@@ -6,6 +6,7 @@ declare global {
     mp3fyDesktop: {
       platform: string;
       version: string;
+      defaultMusicFolder: string | null;
       chooseFolder: () => Promise<FolderScanResult | null>;
       chooseParentFolder: () => Promise<FolderScanResult[] | null>;
       scanFolder: (folderPath: string) => Promise<FolderScanResult>;

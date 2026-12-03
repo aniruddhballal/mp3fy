@@ -24,7 +24,9 @@ Use `npm run start:mobile` at the repository root for Android's Expo development
 
 ## First launch and backup folder
 
-Selecting a permanent Wrapped backup folder is required before adding music, making playlists, or playing songs. No user's personal backup path is hardcoded into the app. The selected location is remembered in that user's profile.
+Selecting or accepting a permanent Wrapped backup folder is required before adding music, making playlists, or playing songs. Ubuntu/Linux and macOS keep the explicit folder-selection flow. On Windows, a fresh profile uses `E:\\music\\wrapped data` by default and automatically creates that folder when the drive is available; an existing saved choice is never overridden.
+
+On Windows, the default master music folder is `E:\\music`. If the profile has no saved library folders, mp3fy creates/scans that folder automatically. Existing saved library folders remain untouched, and the normal **Folder** / **Add subfolders** actions still allow additional locations.
 
 The file is always named `mp3fy-wrapped.json`:
 
@@ -95,7 +97,7 @@ The x86-64 installer is `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`; a 
 For the current desktop package version, install with:
 
 ```sh
-sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.2_amd64.deb
+sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.3_amd64.deb
 mp3fy-desktop
 ```
 
@@ -104,7 +106,7 @@ The `.deb` registers **mp3fy** in the application menu and installs the sandbox 
 Source changes do not automatically update an installed app. Save a Wrapped backup, close existing mp3fy instances, rebuild with `npm run make:ubuntu`, and install the resulting `.deb`. If rebuilding the same package version, explicitly reinstall it:
 
 ```sh
-sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.2_amd64.deb
+sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.3_amd64.deb
 ```
 
 Do not assume an older checked-in installer includes current source changes. During development, renderer edits usually reload automatically; restart `npm start` after main/preload or storage changes so the updated processes are actually running.

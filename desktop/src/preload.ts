@@ -1,10 +1,14 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DesktopAppState } from './library/types';
 import type { LyricsQuery, LyricsResult } from './lyrics/lyrics';
+import { platformDefaults } from './platformDefaults';
+
+const defaults = platformDefaults(process.platform, process.env.MP3FY_DISABLE_WINDOWS_DEFAULTS === '1');
 
 contextBridge.exposeInMainWorld('mp3fyDesktop', {
   platform: process.platform,
   version: process.versions.electron,
+  defaultMusicFolder: defaults?.musicFolder ?? null,
   chooseFolder: () => ipcRenderer.invoke('library:choose-folder'),
   chooseParentFolder: () => ipcRenderer.invoke('library:choose-parent-folder'),
   scanFolder: (folderPath: string) => ipcRenderer.invoke('library:scan-folder', folderPath),

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { useSoftwareRendering } from './graphicsPolicy';
 import { thumbnail } from './library/thumbnail';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'electron';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails, loadTrackArtwork } from './library/metadata';
 import { scanFolder, scanSubfolders } from './library/scanFolder';
@@ -12,10 +12,12 @@ import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
 import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged } from './storage/appState';
+import { platformDefaults } from './platformDefaults';
 
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
 const ownsProfile = app.requestSingleInstanceLock();
 if (!ownsProfile) app.quit();
+const defaults = platformDefaults(process.platform, process.env.MP3FY_DISABLE_WINDOWS_DEFAULTS === '1');
 
 let mainWindow: BrowserWindow | null = null;
 let allowQuit = false;
@@ -46,6 +48,16 @@ function backups() {
 }
 async function requireBackupFolder() {
   if (!(await backups().getStatus()).folder) throw new Error('Choose a Wrapped backup folder before using your library.');
+}
+
+async function initializePlatformDefaults() {
+  if (!defaults) return;
+  try { await mkdir(defaults.musicFolder, { recursive: true }); }
+  catch (error) { console.error(`Could not create the default Windows music folder ${defaults.musicFolder}:`, error); }
+  try {
+    await mkdir(defaults.wrappedFolder, { recursive: true });
+    if (!(await backups().getStatus()).folder) await backups().configure(defaults.wrappedFolder);
+  } catch (error) { console.error(`Could not configure the default Windows Wrapped folder ${defaults.wrappedFolder}:`, error); }
 }
 
 const createWindow = () => {
@@ -188,8 +200,9 @@ ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
   return fetchLyrics({ title: candidate.title, artist: candidate.artist, album: candidate.album, duration: candidate.duration });
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!ownsProfile) return;
+  await initializePlatformDefaults();
   onWrappedHistoryChanged(() => backups().schedule());
   protocol.handle('mp3fy-media', async (request) => {
     return serveMedia(request);

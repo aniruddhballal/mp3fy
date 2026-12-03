@@ -545,6 +545,14 @@ export function App() {
         return;
       }
 
+      const defaultMusicFolder = desktop.defaultMusicFolder;
+      if (defaultMusicFolder) {
+        void desktop.scanFolder(defaultMusicFolder)
+          .then((result) => { if (!cancelled) applyScan(result, false, [defaultMusicFolder]); })
+          .catch(() => { if (!cancelled) setError(`The default Windows music folder is unavailable: ${defaultMusicFolder}`); });
+        return;
+      }
+
       const legacyFolderPath = window.localStorage.getItem('mp3fy.desktop.folderPath');
       if (legacyFolderPath) {
         void desktop.scanFolder(legacyFolderPath).then((result) => { if (!cancelled) applyScan(result); }).catch(() => undefined);

@@ -4,7 +4,7 @@
 
 The Android app lives under `src/`; the desktop app lives under `desktop/`. They share the monochrome visual style, but have separate builds, storage, and some different features. The latest desktop packaging and integration checks were run on Ubuntu x86-64; that does not establish Windows or macOS validation.
 
-The app will not download music, create MP3 files, identify songs, or access storage without the user's explicit folder selection. It does not modify the user's MP3 files. Wrapped backups are written only to the backup folder the user selects.
+The app will not download music, create MP3 files, or identify songs. It does not modify the user's MP3 files. Ubuntu/Linux and macOS use explicit folder selection; Windows defaults to the configured master folder `E:\\music` and Wrapped folder `E:\\music\\wrapped data` on a fresh profile, without overriding an existing saved choice.
 
 ## Desktop quick start
 

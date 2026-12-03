@@ -27,6 +27,9 @@ async function launch(profile, extraFlags = [], { setupBackup = true } = {}) {
   const packagedApp = process.env.MP3FY_TEST_APP;
   const environment = { ...process.env };
   delete environment.ELECTRON_RUN_AS_NODE;
+  // E2E profiles explicitly control their backup fixture; never touch a real
+  // Windows E:\music installation while running the isolated test suite.
+  environment.MP3FY_DISABLE_WINDOWS_DEFAULTS = '1';
   const child = spawn(packagedApp ? path.resolve(packagedApp) : process.execPath, packagedApp ? flags : [path.join(desktopRoot, 'scripts/start.cjs'), '--', ...flags], {
     cwd: desktopRoot,
     env: environment,
