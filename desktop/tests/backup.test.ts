@@ -28,7 +28,11 @@ test('desktop Wrapped backup imports Android v1 totals', () => {
     days: [{ period: '2026-12-03', listenedMs: 60000 }],
     months: [],
   });
-  assert.deepEqual(parseWrappedBackup(androidBackup), {
+  const parsed = parseWrappedBackup(androidBackup);
+  const { archivedPeriods, sourceBackups, importId, ...totals } = parsed;
+  assert.equal(sourceBackups?.[importId!], androidBackup);
+  assert.deepEqual(archivedPeriods, {});
+  assert.deepEqual(totals, {
     trackTotals: { 'android-wrapped:song-key': { title: 'Song', artist: 'Artist', listeningSeconds: 60, plays: 2 } },
     dailySeconds: { '2026-12-03': 60 },
     dailyTrackTotals: { '2026-12-03': { 'android-wrapped:song-key': { title: 'Song', artist: 'Artist', listeningSeconds: 60, plays: 1 } } },

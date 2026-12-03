@@ -1,3 +1,4 @@
+import { importWrappedHistory } from '../wrapped/importHistory';
 import { WrappedDashboard } from './WrappedDashboard';
 import { backfillWrappedGroups } from '../wrapped/backfill';
 import { TrackArtwork } from './TrackArtwork';
@@ -8,8 +9,8 @@ import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, type WrappedCollection, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
-import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
+import { EMPTY_WRAPPED_STATE, recordListening, type WrappedCollection, wrappedStateForPeriod, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
+import { exportWrappedBackup } from '../wrapped/backup';
 import { buildQueue, canMoveQueueItem, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
 import type { LyricsResult } from '../lyrics/lyrics';
@@ -118,7 +119,7 @@ export function App() {
   const pageArtwork = showHome || showWrapped ? null : activePlaylist?.imageUri ?? (activeFolderPath ? folderArtwork[activeFolderPath] : null);
   const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
   const today = localDayKey();
-  const wrappedViewState = useMemo(() => !showWrapped ? EMPTY_WRAPPED_STATE : wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedPeriodDays(wrappedState, wrappedPeriod, today)), [showWrapped, wrappedState, wrappedPeriod, today]);
+  const wrappedViewState = useMemo(() => !showWrapped ? EMPTY_WRAPPED_STATE : wrappedStateForPeriod(wrappedState, wrappedPeriod, today), [showWrapped, wrappedState, wrappedPeriod, today]);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -641,11 +642,11 @@ export function App() {
     try {
       const selected = await desktop.importWrapped();
       if (!selected) return;
-      const imported = backfillWrappedGroups(parseWrappedBackup(selected.contents), tracks, folderPaths);
-      const nextWrappedState = mergeWrappedState(wrappedState, imported);
+      const result = importWrappedHistory(wrappedState, selected.contents, tracks, folderPaths);
+      const nextWrappedState = result.state;
       setWrappedState(nextWrappedState);
       persistState({ wrapped: nextWrappedState });
-      setBackupMessage(`Imported backup from ${selected.filePath}`);
+      setBackupMessage(result.report.alreadyImported ? 'This backup has already been imported.' : `Imported backup. ${result.report.matched} songs matched; ${result.report.ambiguous + result.report.unmatched} retained separately.`);
     } catch (backupError) {
       setBackupMessage(backupError instanceof Error ? backupError.message : 'Could not import Wrapped backup.');
     } finally {

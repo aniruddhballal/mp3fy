@@ -1,3 +1,4 @@
+import { parseWrappedBackup } from '../wrapped/backup';
 import { backfillWrappedGroups, inferWrappedFolder } from '../wrapped/backfill';
 import { app } from 'electron';
 import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -101,6 +102,10 @@ function parseState(value: unknown): DesktopAppState {
       }
       : null,
     wrapped: {
+      ...(wrapped?.archivedPeriods || wrapped?.sourceBackups ? (() => {
+        const extended = parseWrappedBackup(JSON.stringify({ format: 'mp3fy-wrapped-desktop', version: 1, createdAt: '', wrapped: { trackTotals: {}, dailySeconds: {}, archivedPeriods: wrapped.archivedPeriods, sourceBackups: wrapped.sourceBackups } }));
+        return { archivedPeriods: extended.archivedPeriods, sourceBackups: extended.sourceBackups };
+      })() : {}),
       albumTotals: sanitizeGroups(wrapped?.albumTotals), collectionTotals: sanitizeGroups(wrapped?.collectionTotals),
       dailyAlbumTotals: sanitizeDailyGroups(wrapped?.dailyAlbumTotals), dailyCollectionTotals: sanitizeDailyGroups(wrapped?.dailyCollectionTotals),
       trackTotals: sanitizeWrappedTotals(trackTotals),

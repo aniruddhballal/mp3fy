@@ -13,7 +13,18 @@ export type WrappedGroups = Record<string, WrappedGroupTotal>;
 
 export type WrappedPeriod = 'all' | 'day' | 'week' | 'month' | 'year';
 
+export type WrappedPeriodSnapshot = {
+  trackTotals: Record<string, WrappedTrackTotal>;
+  listeningSeconds: number;
+  albumTotals?: WrappedGroups;
+  collectionTotals?: WrappedGroups;
+};
+
 export type DesktopWrappedState = {
+  archivedPeriods?: Record<string, WrappedPeriodSnapshot>;
+  sourceBackups?: Record<string, string>;
+  importId?: string;
+  periodListeningSeconds?: number;
   albumTotals?: WrappedGroups;
   collectionTotals?: WrappedGroups;
   dailyAlbumTotals?: Record<string, WrappedGroups>;
@@ -38,6 +49,7 @@ export function recordListening(state: DesktopWrappedState, track: DesktopTrack,
   const collectionKey = source ? `${source.kind}:${source.id}` : '';
   return {
     ...state,
+    ...(state.archivedPeriods ? { archivedPeriods: updateArchivedPeriods(state, track, seconds, day, countedPlay, source) } : {}),
     albumTotals: addGroup(state.albumTotals, albumKey, album, seconds),
     collectionTotals: addGroup(state.collectionTotals, collectionKey, source?.name ?? '', seconds, source?.kind),
     dailyAlbumTotals: { ...state.dailyAlbumTotals, [day]: addGroup(state.dailyAlbumTotals?.[day], albumKey, album, seconds) },
@@ -143,7 +155,7 @@ export function topWrappedArtists(state: DesktopWrappedState, limit = 5) {
 }
 
 export function totalWrappedSeconds(state: DesktopWrappedState) {
-  return Object.values(state.dailySeconds).reduce((total, seconds) => total + seconds, 0);
+  return state.periodListeningSeconds ?? Object.values(state.dailySeconds).reduce((total, seconds) => total + seconds, 0);
 }
 
 function addGroup(groups: WrappedGroups = {}, key: string, name: string, seconds: number, kind?: 'folder' | 'playlist'): WrappedGroups {
@@ -182,5 +194,40 @@ export function mergeGroups(current: WrappedGroups = {}, incoming: WrappedGroups
 export function mergeDailyGroups(current: Record<string, WrappedGroups> = {}, incoming: Record<string, WrappedGroups> = {}) {
   const result = { ...current };
   for (const [day, totals] of Object.entries(incoming)) result[day] = mergeGroups(result[day], totals);
+  return result;
+}
+
+export function periodKey(grain: 'week' | 'month' | 'year', day: string): string {
+  if (grain === 'year') return day.slice(0, 4);
+  if (grain === 'month') return day.slice(0, 7);
+  const [y, m, d] = day.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+  return dayKey(date);
+}
+export function snapshotForPeriod(state: DesktopWrappedState, key: string): WrappedPeriodSnapshot {
+  const archived = state.archivedPeriods?.[key];
+  if (archived) return archived;
+  const [grain, period] = key.split(':') as ['week' | 'month' | 'year', string];
+  const days = Object.keys(state.dailySeconds).filter(day => periodKey(grain, day) === period);
+  const selected = wrappedStateForDays(state, days);
+  return { trackTotals: selected.trackTotals, listeningSeconds: totalWrappedSeconds(selected), albumTotals: selected.albumTotals, collectionTotals: selected.collectionTotals };
+}
+export function wrappedStateForPeriod(state: DesktopWrappedState, period: WrappedPeriod, referenceDay: string): DesktopWrappedState {
+  if (period === 'all') return state;
+  const selected = wrappedStateForDays(state, wrappedPeriodDays(state, period, referenceDay));
+  if (period === 'day') return selected;
+  const archive = state.archivedPeriods?.[`${period}:${periodKey(period, referenceDay)}`];
+  return archive ? { ...selected, trackTotals: archive.trackTotals, albumTotals: archive.albumTotals, collectionTotals: archive.collectionTotals, periodListeningSeconds: archive.listeningSeconds } : selected;
+}
+function updateArchivedPeriods(state: DesktopWrappedState, track: DesktopTrack, seconds: number, day: string, countedPlay: boolean, source?: WrappedCollection | null) {
+  const result = { ...state.archivedPeriods };
+  for (const grain of ['week', 'month', 'year'] as const) {
+    const key = `${grain}:${periodKey(grain, day)}`;
+    const previous = result[key];
+    if (!previous) continue;
+    const updated = recordListening({ trackTotals: previous.trackTotals, dailySeconds: {}, albumTotals: previous.albumTotals, collectionTotals: previous.collectionTotals }, track, seconds, day, countedPlay, source);
+    result[key] = { trackTotals: updated.trackTotals, listeningSeconds: previous.listeningSeconds + seconds, albumTotals: updated.albumTotals, collectionTotals: updated.collectionTotals };
+  }
   return result;
 }

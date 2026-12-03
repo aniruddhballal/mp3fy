@@ -28,7 +28,8 @@ export function backfillWrappedGroups(state: DesktopWrappedState, tracks: readon
     dailyAlbumTotals[day] = infer(totals, 'album', dailyAlbumTotals[day]);
     dailyCollectionTotals[day] = infer(totals, 'folder', dailyCollectionTotals[day]);
   }
-  return { ...state, albumTotals: infer(state.trackTotals, 'album', state.albumTotals), collectionTotals: infer(state.trackTotals, 'folder', state.collectionTotals), dailyAlbumTotals, dailyCollectionTotals };
+  const archivedPeriods = state.archivedPeriods ? Object.fromEntries(Object.entries(state.archivedPeriods).map(([key, snapshot]) => [key, { ...snapshot, albumTotals: infer(snapshot.trackTotals, 'album', snapshot.albumTotals), collectionTotals: infer(snapshot.trackTotals, 'folder', snapshot.collectionTotals) }])) : undefined;
+  return { ...state, ...(archivedPeriods ? { archivedPeriods } : {}), albumTotals: infer(state.trackTotals, 'album', state.albumTotals), collectionTotals: infer(state.trackTotals, 'folder', state.collectionTotals), dailyAlbumTotals, dailyCollectionTotals };
 }
 
 export function inferWrappedFolder(trackPath: string, folders: readonly string[]): WrappedCollection | null {

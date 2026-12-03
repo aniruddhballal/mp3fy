@@ -44,6 +44,8 @@ mp3fy-desktop
 
 Launch **mp3fy** from the application menu or run `mp3fy-desktop`. The installed package uses the same renderer and CSS as Windows, with Ubuntu's native window frame and file dialogs. No separate Linux UI is maintained. State normally lives under `~/.config/mp3fy/` (or under `XDG_CONFIG_HOME` when configured). Library settings and playback use `mp3fy-desktop-state.json`; Wrapped history uses `mp3fy-wrapped.db`. The first SQLite migration preserves the original JSON as `mp3fy-desktop-state.json.pre-sqlite.json`. These files are outside the application build directory and survive rebuilds.
 
+Android v1 Wrapped imports preserve all-time, daily, weekly, monthly, and yearly data that the backup contains. Songs are matched conservatively to local files; ambiguous identities remain separate. Original Android snapshots are retained in SQLite and desktop exports, duplicate snapshots are ignored, and later cumulative exports from the same phone add only previously unseen counters. Unknown backup versions are rejected before saving. Older dates with only aggregate totals remain usable without inventing per-song daily records.
+
 Startup displays the cached library while metadata refreshes in batches. Artwork loads for visible tracks as 384-pixel thumbnails. On Linux with the NVIDIA driver loaded, the app uses software rendering to avoid the reproduced ANGLE/OpenGL GPU watchdog crashes. Launching the same profile again focuses the existing window.
 
 For other Linux architectures, build on the target architecture with `npm run make -- --platform=linux --arch=arm64`, for example. Only the x86-64 Ubuntu build is validated for this release.
