@@ -1701,6 +1701,7 @@ input:focus-visible {
 .track-list .track-row {
   display: grid;
   grid-template-columns: 28px 42px minmax(0, 1.2fr) 36px minmax(0, 1fr) 56px;
+  padding-right: 24px;
   min-width: 0;
   align-items: center;
   gap: 12px;
@@ -1708,7 +1709,7 @@ input:focus-visible {
 
 .track-columns {
   border: 1px solid transparent;
-  padding: 10px 8px;
+  padding: 10px 24px 10px 8px;
   font-size: 10px;
   letter-spacing: 0.12em;
 }
@@ -1721,7 +1722,7 @@ input:focus-visible {
 
 .track-columns > .track-album,
 .track-row > .track-album {
-  padding-left: 20px;
+  padding-left: 32px;
 }
 
 .track-columns .column-sort {
