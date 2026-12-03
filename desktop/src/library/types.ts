@@ -26,6 +26,7 @@ export type DesktopPlaylist = {
 };
 
 export type DesktopPlaybackState = {
+  collection?: import('../wrapped/wrappedState').WrappedCollection | null;
   path: string;
   currentTime: number;
   queuePaths: string[];

@@ -4,7 +4,7 @@ import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedGroups, type WrappedCollection, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, canMoveQueueItem, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
@@ -49,6 +49,7 @@ export function App() {
   const appState = useRef<DesktopAppState>(EMPTY_STATE);
   const lastPositionSave = useRef(0);
   const shuffleHistory = useRef<string[]>([]);
+  const playbackCollection = useRef<WrappedCollection | null>(null);
   const wrappedSession = useRef<{ path: string; seconds: number; lastAudioTime: number; countedPlay: boolean } | null>(null);
   const [stateReady, setStateReady] = useState(false);
   const [folderPaths, setFolderPaths] = useState<string[]>([]);
@@ -129,6 +130,7 @@ export function App() {
   const persistPlayback = useCallback((track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode, nextSourcePaths = queueSourcePaths) => {
     persistState({ playback: track ? {
       path: track.path,
+      collection: playbackCollection.current,
       currentTime: Math.max(0, Math.floor(currentTime)),
       queuePaths: nextQueuePaths,
       sourcePaths: nextSourcePaths,
@@ -283,13 +285,14 @@ export function App() {
   }, [currentTrack?.path, mode, queueSourcePaths, repeatMode, persistPlayback]);
 
   const playTrack = useCallback((track: DesktopTrack) => {
+    playbackCollection.current = activePlaylist ? { id: activePlaylist.id, name: activePlaylist.name, kind: 'playlist' } : activeFolderPath ? { id: activeFolderPath, name: folderDisplayName(activeFolderPath), kind: 'folder' } : null;
     const built = buildQueue(filteredTracks, track, 'listed');
     const nextQueuePaths = built.tracks.map((item) => item.path);
     const nextSourcePaths = filteredTracks.map(item => item.path);
     setQueueSourcePaths(nextSourcePaths);
     setMode('listed');
     startTrack(track, nextQueuePaths, built.index, 'listed', nextSourcePaths);
-  }, [filteredTracks, startTrack]);
+  }, [filteredTracks, startTrack, activePlaylist, activeFolderPath]);
 
   const playNext = () => {
     if (!queueTracks.length) {
@@ -469,6 +472,7 @@ export function App() {
     void desktop.getState().then((state) => {
       if (cancelled) return;
       appState.current = state;
+      playbackCollection.current = state.playback?.collection ?? null;
       setPlaylists(state.playlists);
       setListSorts(state.listSorts ?? {});
       setWrappedState(state.wrapped);
@@ -567,7 +571,7 @@ export function App() {
     const countedPlay = !session.countedPlay && session.seconds + delta >= 30;
     session.seconds += delta;
     if (countedPlay) session.countedPlay = true;
-    const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay);
+    const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay, playbackCollection.current);
     setWrappedState(nextWrappedState);
     persistState({ wrapped: nextWrappedState });
     if (Date.now() - lastPositionSave.current < 1000) return;
@@ -719,9 +723,14 @@ export function App() {
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
+          <p className="wrapped-summary">Album and playlist/folder rankings use listening time recorded since this feature was added.</p>
           <div className="wrapped-grid">
+            {([{ title: 'TOP 5 ALBUMS', groups: wrappedViewState.albumTotals }, { title: 'TOP 5 PLAYLISTS / FOLDERS', groups: wrappedViewState.collectionTotals }]).map(({ title, groups }) => <div className="wrapped-card" key={title}>
+              <p className="now-playing-label">{title}</p>
+              {topWrappedGroups(groups).length ? <ol className="wrapped-list">{topWrappedGroups(groups).map(group => <li key={group.id}><span>{group.name}{group.kind ? <small>{group.kind === 'folder' ? 'Folder' : 'Playlist'}</small> : null}</span><strong>{Math.floor(group.listeningSeconds / 60)} min</strong></li>)}</ol> : <p className="empty-state">Play music to start this ranking.</p>}
+            </div>)}
             <div className="wrapped-card">
-              <p className="now-playing-label">TOP TRACKS</p>
+              <p className="now-playing-label">TOP 5 SONGS</p>
               {wrappedTopTracks.length ? (
                 <ol className="wrapped-list">
                   {wrappedTopTracks.map((track) => <li key={track.path}><span>{track.title}<small>{track.artist || 'Unknown artist'}</small></span><strong>{track.plays} plays</strong></li>)}
@@ -733,7 +742,7 @@ export function App() {
               {Object.entries(wrappedViewState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
             </div>
             <div className="wrapped-card">
-              <p className="now-playing-label">TOP ARTISTS</p>
+              <p className="now-playing-label">TOP 5 ARTISTS</p>
               {wrappedTopArtists.length ? wrappedTopArtists.map((artist) => <p className="wrapped-day" key={artist.artist}><span>{artist.artist}</span><strong>{Math.floor(artist.listeningSeconds / 60)} min</strong></p>) : <p className="empty-state">Play music to start ranking artists.</p>}
             </div>
           </div>

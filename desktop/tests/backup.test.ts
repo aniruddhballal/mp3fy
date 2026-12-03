@@ -12,7 +12,7 @@ const state: DesktopWrappedState = {
 
 test('desktop Wrapped backup round-trips its listening state', () => {
   const restored = parseWrappedBackup(exportWrappedBackup(state, '2026-12-03T10:00:00.000Z'));
-  assert.deepEqual(restored, { ...state, dailyTrackTotals: {} });
+  assert.deepEqual(restored, { ...state, dailyTrackTotals: {}, albumTotals: {}, collectionTotals: {}, dailyAlbumTotals: {}, dailyCollectionTotals: {} });
 });
 
 test('desktop Wrapped backup imports Android v1 totals', () => {

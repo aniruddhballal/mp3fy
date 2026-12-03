@@ -1,3 +1,4 @@
+import { sanitizeGroups, sanitizeDailyGroups, mergeGroups, mergeDailyGroups } from './wrappedState';
 import type { DesktopWrappedState, WrappedTrackTotal } from './wrappedState';
 
 export type DesktopWrappedBackup = {
@@ -57,7 +58,9 @@ function parseDesktopState(value: unknown): DesktopWrappedState {
       dailyTrackTotals[day] = parseDesktopState({ trackTotals: totals, dailySeconds: {} }).trackTotals;
     }
   }
-  return { trackTotals, dailySeconds, dailyTrackTotals };
+  return { trackTotals, dailySeconds, dailyTrackTotals,
+    albumTotals: sanitizeGroups(candidate.albumTotals), collectionTotals: sanitizeGroups(candidate.collectionTotals),
+    dailyAlbumTotals: sanitizeDailyGroups(candidate.dailyAlbumTotals), dailyCollectionTotals: sanitizeDailyGroups(candidate.dailyCollectionTotals) };
 }
 
 function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
@@ -146,5 +149,7 @@ export function mergeWrappedState(current: DesktopWrappedState, imported: Deskto
     }
     dailyTrackTotals[day] = merged;
   }
-  return { trackTotals, dailySeconds, dailyTrackTotals };
+  return { trackTotals, dailySeconds, dailyTrackTotals,
+    albumTotals: mergeGroups(current.albumTotals, imported.albumTotals), collectionTotals: mergeGroups(current.collectionTotals, imported.collectionTotals),
+    dailyAlbumTotals: mergeDailyGroups(current.dailyAlbumTotals, imported.dailyAlbumTotals), dailyCollectionTotals: mergeDailyGroups(current.dailyCollectionTotals, imported.dailyCollectionTotals) };
 }

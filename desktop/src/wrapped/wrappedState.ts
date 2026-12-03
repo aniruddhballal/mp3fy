@@ -7,9 +7,17 @@ export type WrappedTrackTotal = {
   plays: number;
 };
 
+export type WrappedCollection = { id: string; name: string; kind: 'folder' | 'playlist' };
+export type WrappedGroupTotal = { name: string; kind?: 'folder' | 'playlist'; listeningSeconds: number };
+export type WrappedGroups = Record<string, WrappedGroupTotal>;
+
 export type WrappedPeriod = 'all' | 'day' | 'week' | 'month' | 'year';
 
 export type DesktopWrappedState = {
+  albumTotals?: WrappedGroups;
+  collectionTotals?: WrappedGroups;
+  dailyAlbumTotals?: Record<string, WrappedGroups>;
+  dailyCollectionTotals?: Record<string, WrappedGroups>;
   trackTotals: Record<string, WrappedTrackTotal>;
   dailySeconds: Record<string, number>;
   dailyTrackTotals?: Record<string, Record<string, WrappedTrackTotal>>;
@@ -21,11 +29,19 @@ export const EMPTY_WRAPPED_STATE: DesktopWrappedState = {
   dailyTrackTotals: {},
 };
 
-export function recordListening(state: DesktopWrappedState, track: DesktopTrack, seconds: number, day: string, countedPlay = false): DesktopWrappedState {
+export function recordListening(state: DesktopWrappedState, track: DesktopTrack, seconds: number, day: string, countedPlay = false, source?: WrappedCollection | null): DesktopWrappedState {
   if (!Number.isFinite(seconds) || seconds <= 0) return state;
   const previous = state.trackTotals[track.path] ?? { title: track.title, artist: track.artist, listeningSeconds: 0, plays: 0 };
   const previousDay = state.dailyTrackTotals?.[day]?.[track.path] ?? { title: track.title, artist: track.artist, listeningSeconds: 0, plays: 0 };
+  const album = track.album.trim();
+  const albumKey = album.toLocaleLowerCase();
+  const collectionKey = source ? `${source.kind}:${source.id}` : '';
   return {
+    ...state,
+    albumTotals: addGroup(state.albumTotals, albumKey, album, seconds),
+    collectionTotals: addGroup(state.collectionTotals, collectionKey, source?.name ?? '', seconds, source?.kind),
+    dailyAlbumTotals: { ...state.dailyAlbumTotals, [day]: addGroup(state.dailyAlbumTotals?.[day], albumKey, album, seconds) },
+    dailyCollectionTotals: { ...state.dailyCollectionTotals, [day]: addGroup(state.dailyCollectionTotals?.[day], collectionKey, source?.name ?? '', seconds, source?.kind) },
     trackTotals: {
       ...state.trackTotals,
       [track.path]: {
@@ -79,7 +95,9 @@ export function wrappedStateForDays(state: DesktopWrappedState, days: readonly s
       };
     }
   }
-  return { trackTotals, dailySeconds, dailyTrackTotals };
+  const albumTotals = sumDays(state.dailyAlbumTotals, days);
+  const collectionTotals = sumDays(state.dailyCollectionTotals, days);
+  return { trackTotals, dailySeconds, dailyTrackTotals, albumTotals, collectionTotals };
 }
 
 function dayKey(date: Date): string {
@@ -126,4 +144,43 @@ export function topWrappedArtists(state: DesktopWrappedState, limit = 5) {
 
 export function totalWrappedSeconds(state: DesktopWrappedState) {
   return Object.values(state.dailySeconds).reduce((total, seconds) => total + seconds, 0);
+}
+
+function addGroup(groups: WrappedGroups = {}, key: string, name: string, seconds: number, kind?: 'folder' | 'playlist'): WrappedGroups {
+  if (!key) return groups;
+  return { ...groups, [key]: { name, ...(kind ? { kind } : {}), listeningSeconds: (groups[key]?.listeningSeconds ?? 0) + seconds } };
+}
+
+function sumDays(daily: Record<string, WrappedGroups> = {}, days: readonly string[]): WrappedGroups {
+  let result: WrappedGroups = {};
+  for (const day of days) for (const [key, total] of Object.entries(daily[day] ?? {})) result = addGroup(result, key, total.name, total.listeningSeconds, total.kind);
+  return result;
+}
+
+export function topWrappedGroups(groups: WrappedGroups = {}, limit = 5) {
+  return Object.entries(groups).map(([id, total]) => ({ id, ...total }))
+    .sort((a, b) => b.listeningSeconds - a.listeningSeconds || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).slice(0, limit);
+}
+
+export function sanitizeGroups(value: unknown): WrappedGroups {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, total]) => total && typeof total === 'object' && typeof total.name === 'string' && typeof total.listeningSeconds === 'number' && Number.isFinite(total.listeningSeconds) && total.listeningSeconds >= 0)
+    .map(([key, total]) => [key, { name: total.name, listeningSeconds: total.listeningSeconds, ...(total.kind === 'folder' || total.kind === 'playlist' ? { kind: total.kind } : {}) }]));
+}
+
+export function sanitizeDailyGroups(value: unknown): Record<string, WrappedGroups> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(day)).map(([day, totals]) => [day, sanitizeGroups(totals)]));
+}
+
+export function mergeGroups(current: WrappedGroups = {}, incoming: WrappedGroups = {}): WrappedGroups {
+  let result = { ...current };
+  for (const [key, total] of Object.entries(incoming)) result = addGroup(result, key, total.name, total.listeningSeconds, total.kind);
+  return result;
+}
+
+export function mergeDailyGroups(current: Record<string, WrappedGroups> = {}, incoming: Record<string, WrappedGroups> = {}) {
+  const result = { ...current };
+  for (const [day, totals] of Object.entries(incoming)) result[day] = mergeGroups(result[day], totals);
+  return result;
 }

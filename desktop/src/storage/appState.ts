@@ -5,7 +5,7 @@ import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/
 import { mediaUriForPath } from '../library/metadata';
 import { isPlaybackMode, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { sanitizeListSorts } from '../library/sort';
-import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, sanitizeGroups, sanitizeDailyGroups, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { createBufferedWriter } from './bufferedWriter';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
@@ -81,6 +81,7 @@ function parseState(value: unknown): DesktopAppState {
     playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'
       ? {
         path: playbackRecord.path,
+        collection: validCollection(playbackRecord.collection),
         currentTime: Math.max(0, playbackRecord.currentTime),
         queuePaths: Array.isArray(playbackRecord.queuePaths) ? playbackRecord.queuePaths.filter((trackPath): trackPath is string => typeof trackPath === 'string') : [playbackRecord.path],
         sourcePaths: Array.isArray(playbackRecord.sourcePaths) ? playbackRecord.sourcePaths.filter((trackPath): trackPath is string => typeof trackPath === 'string') : undefined,
@@ -90,6 +91,8 @@ function parseState(value: unknown): DesktopAppState {
       }
       : null,
     wrapped: {
+      albumTotals: sanitizeGroups(wrapped?.albumTotals), collectionTotals: sanitizeGroups(wrapped?.collectionTotals),
+      dailyAlbumTotals: sanitizeDailyGroups(wrapped?.dailyAlbumTotals), dailyCollectionTotals: sanitizeDailyGroups(wrapped?.dailyCollectionTotals),
       trackTotals: sanitizeWrappedTotals(trackTotals),
       dailySeconds: Object.fromEntries(Object.entries(dailySeconds).filter(([, seconds]) => typeof seconds === 'number').map(([day, seconds]) => [day, Math.max(0, seconds as number)])),
       dailyTrackTotals: Object.fromEntries(Object.entries(dailyTrackTotals).filter(([day, totals]) => /^\d{4}-\d{2}-\d{2}$/.test(day)).map(([day, totals]) => [day, sanitizeWrappedTotals(totals)])),
@@ -121,3 +124,9 @@ export async function saveAppState(value: unknown): Promise<void> {
 }
 
 export const flushAppState = () => writer.flush();
+
+function validCollection(value: unknown): import('../wrapped/wrappedState').WrappedCollection | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as import('../wrapped/wrappedState').WrappedCollection;
+  return typeof item.id === 'string' && typeof item.name === 'string' && (item.kind === 'folder' || item.kind === 'playlist') ? { id: item.id, name: item.name, kind: item.kind } : null;
+}

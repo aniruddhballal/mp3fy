@@ -41,12 +41,18 @@ test(`cold launch restores playback ${withCache ? 'with' : 'without'} a cached l
       return state.playback.path === paths[1] && state.playback.currentTime >= 3;
     }, 'persist latest song and position');
     assert.equal(await running.evaluate('document.querySelector("audio").paused'), false);
+    await until(async () => {
+      const saved = JSON.parse(await readFile(stateFile, 'utf8'));
+      return saved.wrapped.collectionTotals?.[`folder:${music}`]?.listeningSeconds > 0;
+    }, 'listening after seek is saved');
     await running.closeWindow();
     running = await launch(profile);
     await until(() => running.evaluate(`document.querySelector('.now-playing-title')?.textContent==='Another song' && document.querySelector('audio').currentTime>=2.9`), 'latest song after cold restart');
     assert.equal(await running.evaluate('document.querySelector("audio").paused'), true, JSON.stringify(await running.evaluate('window.__testPlayCalls')));
     const state = JSON.parse(await readFile(stateFile, 'utf8'));
     assert.equal(state.playback.path, paths[1]);
+    assert.deepEqual(state.playback.collection, { id: music, name: 'Music', kind: 'folder' });
+    assert.ok(state.wrapped.collectionTotals[`folder:${music}`].listeningSeconds > 0);
     assert.equal(state.wrapped.trackTotals.retained.listeningSeconds, 100);
     assert.equal(state.wrapped.trackTotals.retained.plays, 2);
 

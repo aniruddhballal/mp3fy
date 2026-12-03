@@ -158,6 +158,11 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await evaluate(`document.querySelector('audio').muted=true;[...document.querySelectorAll('.track-row')].find(row=>row.querySelector('.track-copy > span').textContent==='Beta').click()`);
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
     await until(() => evaluate(`!document.querySelector('audio').paused`), 'selected song playback');
+    await until(async () => (await state()).wrapped.albumTotals?.['one album']?.listeningSeconds > 0, 'album listening persisted');
+    const listeningState = await state();
+    assert.deepEqual(listeningState.playback.collection, { id: albumFolder, name: 'Single album', kind: 'folder' });
+    assert.ok(listeningState.wrapped.collectionTotals[`folder:${albumFolder}`].listeningSeconds > 0);
+
     await evaluate(`document.querySelector('audio').currentTime=2`);
     await evaluate(`document.querySelector('[aria-label="Pause"]').click()`);
     await until(() => evaluate(`document.querySelector('audio').paused`), 'freeze progress for style checks');
@@ -260,6 +265,15 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     assert.equal(await evaluate(`document.querySelector('.queue-row.current .playing-bars').getAttribute('aria-label')`), 'Paused');
     await evaluate(`document.querySelector('[aria-label="Remove Alpha from queue"]').click()`);
     await expectQueue(['Beta', 'Gamma', 'Delta']);
+    await evaluate(`[...document.querySelectorAll('.nav-item')].find(button=>button.textContent==='Saved selection').click()`);
+    await until(() => evaluate(`document.querySelectorAll('.track-row').length===2`), 'saved playlist');
+    await evaluate(`document.querySelector('.track-row').click()`);
+    await until(async () => (await state()).wrapped.collectionTotals?.['playlist:saved-selection']?.listeningSeconds > 0, 'playlist listening attribution');
+    await openFolder('Mixed albums');
+    assert.equal((await state()).playback.collection.kind, 'playlist', 'browsing must not change playback attribution');
+    await evaluate(`[...document.querySelectorAll('.nav-item')].find(button=>button.textContent==='WRAPPED').click()`);
+    await until(() => evaluate(`document.querySelector('.wrapped-panel')?.textContent.includes('Saved selection')`), 'playlist Wrapped card');
+    assert.ok(await evaluate(`document.querySelector('.wrapped-panel').textContent.includes('One album')`));
   } finally {
     await running?.stop();
     await rm(profile, { recursive: true, force: true });
