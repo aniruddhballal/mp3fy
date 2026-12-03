@@ -5,7 +5,7 @@ import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
-import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
+import { buildQueue, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
 import type { LyricsResult } from '../lyrics/lyrics';
 
@@ -50,6 +50,7 @@ export function App() {
   const [mode, setMode] = useState<PlaybackMode>('folder');
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [showQueue, setShowQueue] = useState(false);
+  const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
   const [showWrapped, setShowWrapped] = useState(false);
   const [wrappedState, setWrappedState] = useState<DesktopWrappedState>(EMPTY_WRAPPED_STATE);
   const [searchQuery, setSearchQuery] = useState('');
@@ -283,6 +284,13 @@ export function App() {
     setQueueIndex(0);
     setRepeatMode('one');
     persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, 0, mode, 'one');
+  };
+
+  const reorderQueue = (from: number, to: number) => {
+    const nextQueuePaths = moveQueueItem(queuePaths, queueIndex, from, to);
+    if (nextQueuePaths.every((path, index) => path === queuePaths[index])) return;
+    setQueuePaths(nextQueuePaths);
+    if (currentTrack) persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, queueIndex, mode, repeatMode);
   };
 
   const togglePlayback = () => {
@@ -661,9 +669,16 @@ export function App() {
           {queueTracks.length ? (
             <ul className="queue-list">
               {queueTracks.map((track, index) => (
-                <li className={index === queueIndex ? 'queue-row current' : 'queue-row'} key={`${track.path}-${index}`}>
+                <li
+                  className={index === queueIndex ? 'queue-row current' : 'queue-row'}
+                  draggable={index !== queueIndex}
+                  onDragStart={() => setDraggedQueueIndex(index)}
+                  onDragOver={(event) => { if (index !== queueIndex) event.preventDefault(); }}
+                  onDrop={(event) => { event.preventDefault(); if (draggedQueueIndex !== null) reorderQueue(draggedQueueIndex, index); setDraggedQueueIndex(null); }}
+                  key={`${track.path}-${index}`}
+                >
                   <span>{index + 1}. {track.title}</span>
-                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <button className="queue-remove" type="button" onClick={() => removeQueueItem(index)}>REMOVE</button>}
+                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <span className="queue-actions"><button className="queue-move" type="button" onClick={() => reorderQueue(index, index - 1)} disabled={index - 1 === queueIndex || index === 0}>↑</button><button className="queue-move" type="button" onClick={() => reorderQueue(index, index + 1)} disabled={index + 1 === queueIndex || index === queueTracks.length - 1}>↓</button><button className="queue-remove" type="button" onClick={() => removeQueueItem(index)}>REMOVE</button></span>}
                 </li>
               ))}
             </ul>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildQueue, nextPlaybackMode, nextQueueIndex, previousQueueIndex } from '../src/playback/queue';
+import { buildQueue, moveQueueItem, nextPlaybackMode, nextQueueIndex, previousQueueIndex } from '../src/playback/queue';
 import type { DesktopTrack } from '../src/library/types';
 
 function track(path: string, title: string): DesktopTrack {
@@ -32,4 +32,10 @@ test('repeat-one holds the current queue position while repeat-all wraps', () =>
   assert.equal(nextQueueIndex(1, 3, 'one'), 1);
   assert.equal(nextQueueIndex(2, 3, 'all'), 0);
   assert.equal(previousQueueIndex(0, 3), 2);
+});
+
+test('reorders upcoming queue entries without moving across the current song', () => {
+  assert.deepEqual(moveQueueItem(['current', 'a', 'b', 'c'], 0, 2, 1), ['current', 'b', 'a', 'c']);
+  assert.deepEqual(moveQueueItem(['a', 'current', 'b', 'c'], 1, 0, 2), ['a', 'current', 'b', 'c']);
+  assert.deepEqual(moveQueueItem(['a', 'current', 'b', 'c'], 1, 3, 2), ['a', 'current', 'c', 'b']);
 });

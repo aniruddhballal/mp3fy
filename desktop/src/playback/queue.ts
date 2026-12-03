@@ -60,3 +60,12 @@ export function previousQueueIndex(currentIndex: number, queueLength: number): n
   if (!queueLength) return -1;
   return (currentIndex - 1 + queueLength) % queueLength;
 }
+
+export function moveQueueItem(paths: readonly string[], currentIndex: number, from: number, to: number): string[] {
+  if (from < 0 || to < 0 || from >= paths.length || to >= paths.length || from === currentIndex || to === currentIndex) return [...paths];
+  if ((from < currentIndex && to > currentIndex) || (from > currentIndex && to < currentIndex)) return [...paths];
+  const next = [...paths];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
