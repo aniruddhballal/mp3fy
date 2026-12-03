@@ -646,10 +646,15 @@ export function App() {
             src={currentTrack?.uri}
             onLoadedMetadata={handleLoadedMetadata}
             onTimeUpdate={handleTimeUpdate}
-            onSeeked={() => setCurrentTime(audioRef.current?.currentTime ?? 0)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => { setIsPlaying(false); if (currentTrack && audioRef.current) savePlayback(currentTrack, audioRef.current.currentTime); }}
             onEnded={playNext}
+            onSeeked={() => {
+              const nextTime = audioRef.current?.currentTime ?? 0;
+              setCurrentTime(nextTime);
+              if (wrappedSession.current) wrappedSession.current.lastAudioTime = nextTime;
+              if (currentTrack) savePlayback(currentTrack, nextTime);
+            }}
             onError={() => setError('This MP3 could not be opened for playback.')}
           />
         </div>
