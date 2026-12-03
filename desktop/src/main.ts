@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'node:path';
+import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
 
 const createWindow = () => {
@@ -39,6 +40,11 @@ ipcMain.handle('library:choose-folder', async () => {
 ipcMain.handle('library:scan-folder', async (_event, folderPath: unknown) => {
   if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
   return { folderPath, tracks: await scanFolder(folderPath) };
+});
+
+ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) => {
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
+  return loadTrackDetails(filePath);
 });
 
 app.whenReady().then(() => {

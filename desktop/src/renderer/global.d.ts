@@ -7,6 +7,7 @@ declare global {
       version: string;
       chooseFolder: () => Promise<FolderScanResult | null>;
       scanFolder: (folderPath: string) => Promise<FolderScanResult>;
+      loadTrackDetails: (filePath: string) => Promise<FolderScanResult['tracks'][number]>;
     };
   }
 }

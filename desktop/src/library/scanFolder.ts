@@ -1,11 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { trackFromPath } from './metadata';
 import type { DesktopTrack } from './types';
-
-function titleFromFilename(filename: string) {
-  return filename.replace(/\.mp3$/i, '');
-}
 
 async function collectMp3Files(directoryPath: string, tracks: DesktopTrack[]) {
   const entries = await readdir(directoryPath, { withFileTypes: true });
@@ -17,12 +13,7 @@ async function collectMp3Files(directoryPath: string, tracks: DesktopTrack[]) {
       continue;
     }
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mp3')) continue;
-
-    tracks.push({
-      path: entryPath,
-      title: titleFromFilename(entry.name),
-      uri: pathToFileURL(entryPath).toString(),
-    });
+    tracks.push(trackFromPath(entryPath));
   }
 }
 

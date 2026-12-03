@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   version: process.versions.electron,
   chooseFolder: () => ipcRenderer.invoke('library:choose-folder'),
   scanFolder: (folderPath: string) => ipcRenderer.invoke('library:scan-folder', folderPath),
+  loadTrackDetails: (filePath: string) => ipcRenderer.invoke('library:load-track-details', filePath),
 });
