@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { DesktopAppState } from './library/types';
 
 contextBridge.exposeInMainWorld('mp3fyDesktop', {
   platform: process.platform,
@@ -6,4 +7,6 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   chooseFolder: () => ipcRenderer.invoke('library:choose-folder'),
   scanFolder: (folderPath: string) => ipcRenderer.invoke('library:scan-folder', folderPath),
   loadTrackDetails: (filePath: string) => ipcRenderer.invoke('library:load-track-details', filePath),
+  getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,
+  saveState: (state: DesktopAppState) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
 });

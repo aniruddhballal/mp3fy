@@ -1,4 +1,4 @@
-import type { FolderScanResult } from '../library/types';
+import type { DesktopAppState, FolderScanResult } from '../library/types';
 
 declare global {
   interface Window {
@@ -8,6 +8,8 @@ declare global {
       chooseFolder: () => Promise<FolderScanResult | null>;
       scanFolder: (folderPath: string) => Promise<FolderScanResult>;
       loadTrackDetails: (filePath: string) => Promise<FolderScanResult['tracks'][number]>;
+      getState: () => Promise<DesktopAppState>;
+      saveState: (state: DesktopAppState) => Promise<void>;
     };
   }
 }

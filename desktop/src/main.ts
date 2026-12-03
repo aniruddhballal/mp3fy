@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'node:path';
 import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
+import { loadAppState, saveAppState } from './storage/appState';
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -46,6 +47,9 @@ ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) =
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
   return loadTrackDetails(filePath);
 });
+
+ipcMain.handle('app:get-state', () => loadAppState());
+ipcMain.handle('app:save-state', async (_event, state: unknown) => saveAppState(state));
 
 app.whenReady().then(() => {
   createWindow();

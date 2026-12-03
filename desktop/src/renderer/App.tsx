@@ -1,24 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DesktopTrack, FolderScanResult } from '../library/types';
+import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 
-const SAVED_PLAYBACK_KEY = 'mp3fy.desktop.playback';
-
-type SavedPlayback = {
-  path: string;
-  currentTime: number;
+const EMPTY_STATE: DesktopAppState = {
+  selectedFolderPath: null,
+  cachedTracks: [],
+  playlists: [],
+  playback: null,
 };
 
-function readSavedPlayback(): SavedPlayback | null {
-  try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(SAVED_PLAYBACK_KEY) ?? 'null');
-    if (!value || typeof value !== 'object' || typeof (value as SavedPlayback).path !== 'string') return null;
-    return {
-      path: (value as SavedPlayback).path,
-      currentTime: typeof (value as SavedPlayback).currentTime === 'number' ? Math.max(0, (value as SavedPlayback).currentTime) : 0,
-    };
-  } catch {
-    return null;
-  }
+function withoutArtwork(track: DesktopTrack): DesktopTrack {
+  return { ...track, artworkUri: null };
+}
+
+function playlistId() {
+  return `playlist-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export function App() {
@@ -26,22 +21,34 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const scanGeneration = useRef(0);
   const restoredPlayback = useRef(false);
-  const savedPlayback = useRef(readSavedPlayback());
+  const appState = useRef<DesktopAppState>(EMPTY_STATE);
   const lastPositionSave = useRef(0);
+  const [stateReady, setStateReady] = useState(false);
   const [folderPath, setFolderPath] = useState('');
   const [tracks, setTracks] = useState<DesktopTrack[]>([]);
+  const [playlists, setPlaylists] = useState<DesktopPlaylist[]>([]);
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [addingTracks, setAddingTracks] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<DesktopTrack | null>(null);
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const persistState = (changes: Partial<DesktopAppState>) => {
+    const next = { ...appState.current, ...changes };
+    appState.current = next;
+    void desktop.saveState(next).catch(() => undefined);
+  };
+
+  const activePlaylist = playlists.find((playlist) => playlist.id === activePlaylistId) ?? null;
+  const visibleTracks = activePlaylist
+    ? activePlaylist.trackPaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track))
+    : tracks;
+  const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
+
   const savePlayback = (track: DesktopTrack | null, currentTime: number) => {
-    if (!track) {
-      window.localStorage.removeItem(SAVED_PLAYBACK_KEY);
-      return;
-    }
-    window.localStorage.setItem(SAVED_PLAYBACK_KEY, JSON.stringify({ path: track.path, currentTime: Math.max(0, Math.floor(currentTime)) }));
+    persistState({ playback: track ? { path: track.path, currentTime: Math.max(0, Math.floor(currentTime)) } : null });
   };
 
   const applyScan = (result: FolderScanResult) => {
@@ -51,15 +58,13 @@ export function App() {
     setTracks(result.tracks);
     setCurrentTrack(null);
     setIsPlaying(false);
-    window.localStorage.setItem('mp3fy.desktop.folderPath', result.folderPath);
+    persistState({ selectedFolderPath: result.folderPath, cachedTracks: result.tracks.map(withoutArtwork) });
 
     void Promise.all(result.tracks.map((track) => desktop.loadTrackDetails(track.path)))
       .then((detailedTracks) => {
         if (generation !== scanGeneration.current) return;
         setTracks(detailedTracks);
-        setCurrentTrack((previous) => previous
-          ? detailedTracks.find((track) => track.path === previous.path) ?? previous
-          : previous);
+        persistState({ cachedTracks: detailedTracks.map(withoutArtwork) });
       })
       .catch(() => undefined);
   };
@@ -86,9 +91,9 @@ export function App() {
   };
 
   const playNext = () => {
-    if (!tracks.length) return;
-    const currentIndex = currentTrack ? tracks.findIndex((track) => track.path === currentTrack.path) : -1;
-    playTrack(tracks[(currentIndex + 1) % tracks.length]);
+    if (!visibleTracks.length) return;
+    const currentIndex = currentTrack ? visibleTracks.findIndex((track) => track.path === currentTrack.path) : -1;
+    playTrack(visibleTracks[(currentIndex + 1) % visibleTracks.length]);
   };
 
   const playPrevious = () => {
@@ -98,9 +103,9 @@ export function App() {
       if (currentTrack) savePlayback(currentTrack, 0);
       return;
     }
-    if (!tracks.length) return;
-    const currentIndex = currentTrack ? tracks.findIndex((track) => track.path === currentTrack.path) : 0;
-    playTrack(tracks[(currentIndex - 1 + tracks.length) % tracks.length]);
+    if (!visibleTracks.length) return;
+    const currentIndex = currentTrack ? visibleTracks.findIndex((track) => track.path === currentTrack.path) : 0;
+    playTrack(visibleTracks[(currentIndex - 1 + visibleTracks.length) % visibleTracks.length]);
   };
 
   const togglePlayback = () => {
@@ -110,26 +115,58 @@ export function App() {
     else audio.pause();
   };
 
-  useEffect(() => {
-    const savedFolderPath = window.localStorage.getItem('mp3fy.desktop.folderPath');
-    if (!savedFolderPath) {
-      restoredPlayback.current = true;
-      return;
-    }
+  const createPlaylist = () => {
+    const name = window.prompt('Playlist name');
+    if (!name?.trim()) return;
+    const nextPlaylist: DesktopPlaylist = { id: playlistId(), name: name.trim(), trackPaths: [] };
+    const nextPlaylists = [...playlists, nextPlaylist];
+    setPlaylists(nextPlaylists);
+    setActivePlaylistId(nextPlaylist.id);
+    setAddingTracks(true);
+    persistState({ playlists: nextPlaylists });
+  };
 
-    setIsLoading(true);
-    void desktop.scanFolder(savedFolderPath)
-      .then(applyScan)
-      .catch(() => {
-        window.localStorage.removeItem('mp3fy.desktop.folderPath');
-        restoredPlayback.current = true;
-      })
-      .finally(() => setIsLoading(false));
+  const deletePlaylist = () => {
+    if (!activePlaylist || !window.confirm(`Delete playlist "${activePlaylist.name}"?`)) return;
+    const nextPlaylists = playlists.filter((playlist) => playlist.id !== activePlaylist.id);
+    setPlaylists(nextPlaylists);
+    setActivePlaylistId(null);
+    setAddingTracks(false);
+    persistState({ playlists: nextPlaylists });
+  };
+
+  const updatePlaylistTracks = (trackPath: string, add: boolean) => {
+    if (!activePlaylist) return;
+    const nextPaths = add
+      ? [...activePlaylist.trackPaths, trackPath]
+      : activePlaylist.trackPaths.filter((path) => path !== trackPath);
+    const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, trackPaths: nextPaths } : playlist);
+    setPlaylists(nextPlaylists);
+    persistState({ playlists: nextPlaylists });
+  };
+
+  useEffect(() => {
+    void desktop.getState().then((state) => {
+      appState.current = state;
+      setPlaylists(state.playlists);
+      setStateReady(true);
+      if (state.selectedFolderPath) {
+        setFolderPath(state.selectedFolderPath);
+        setTracks(state.cachedTracks);
+        void desktop.scanFolder(state.selectedFolderPath).then(applyScan).catch(() => setError('The saved folder is no longer available.'));
+        return;
+      }
+
+      const legacyFolderPath = window.localStorage.getItem('mp3fy.desktop.folderPath');
+      if (legacyFolderPath) {
+        void desktop.scanFolder(legacyFolderPath).then(applyScan).catch(() => undefined);
+      }
+    }).catch(() => setStateReady(true));
   }, []);
 
   useEffect(() => {
-    if (restoredPlayback.current || !tracks.length) return;
-    const saved = savedPlayback.current;
+    if (!stateReady || restoredPlayback.current || !tracks.length) return;
+    const saved = appState.current.playback;
     if (!saved) {
       restoredPlayback.current = true;
       return;
@@ -139,7 +176,7 @@ export function App() {
     restoredPlayback.current = true;
     setCurrentTrack(track);
     setPendingRestoreTime(saved.currentTime);
-  }, [tracks]);
+  }, [stateReady, tracks]);
 
   const handleLoadedMetadata = () => {
     if (pendingRestoreTime === null || !audioRef.current) return;
@@ -162,34 +199,60 @@ export function App() {
           <p className="eyebrow">DESKTOP EDITION</p>
           <h1>mp3fy</h1>
         </div>
-        <button type="button" onClick={() => void chooseFolder()} disabled={isLoading}>
-          {isLoading ? 'SCANNING...' : 'CHOOSE FOLDER'}
-        </button>
+        <div className="header-actions">
+          <button type="button" onClick={createPlaylist}>NEW PLAYLIST</button>
+          <button type="button" onClick={() => void chooseFolder()} disabled={isLoading}>
+            {isLoading ? 'SCANNING...' : 'CHOOSE FOLDER'}
+          </button>
+        </div>
       </header>
 
+      <nav className="playlist-nav" aria-label="Library and playlists">
+        <button className={!activePlaylist ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setActivePlaylistId(null); setAddingTracks(false); }}>LIBRARY</button>
+        {playlists.map((playlist) => (
+          <button className={activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => { setActivePlaylistId(playlist.id); setAddingTracks(false); }}>
+            {playlist.name}
+          </button>
+        ))}
+      </nav>
+
       <section className="library-panel">
-        <p className="folder-label">{folderPath || 'Choose a folder containing MP3 files to begin.'}</p>
+        <div className="library-toolbar">
+          <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPath || 'Choose a folder containing MP3 files to begin.')}</p>
+          {activePlaylist ? (
+            <div className="playlist-actions">
+              <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
+              <button className="small-button danger" type="button" onClick={deletePlaylist}>DELETE</button>
+            </div>
+          ) : null}
+        </div>
         {error ? <p className="error-message">{error}</p> : null}
-        {!folderPath && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
-        {folderPath && !tracks.length && !isLoading ? <p className="empty-state">No MP3 files were found in this folder.</p> : null}
-        {tracks.length ? (
+        {!folderPath && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
+        {activePlaylist && !tracksToRender.length && !addingTracks ? <p className="empty-state">This playlist is empty. Use ADD SONGS to fill it.</p> : null}
+        {folderPath && !tracksToRender.length && !activePlaylist && !isLoading ? <p className="empty-state">No MP3 files were found in this folder.</p> : null}
+        {tracksToRender.length ? (
           <ul className="track-list">
-            {tracks.map((track) => (
-              <li key={track.path}>
-                <button
-                  className={currentTrack?.path === track.path ? 'track-row active' : 'track-row'}
-                  type="button"
-                  onClick={() => playTrack(track)}
-                >
-                  {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
-                  <span className="track-copy">
-                    <span>{track.title}</span>
-                    <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' • ') || 'Unknown artist'}</span>
-                  </span>
-                  <span className="play-hint">PLAY</span>
-                </button>
-              </li>
-            ))}
+            {tracksToRender.map((track) => {
+              const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
+              return (
+                <li className="track-entry" key={track.path}>
+                  <button
+                    className={currentTrack?.path === track.path ? 'track-row active' : 'track-row'}
+                    type="button"
+                    onClick={() => playTrack(track)}
+                  >
+                    {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
+                    <span className="track-copy">
+                      <span>{track.title}</span>
+                      <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' • ') || 'Unknown artist'}</span>
+                    </span>
+                    <span className="play-hint">PLAY</span>
+                  </button>
+                  {activePlaylist && addingTracks ? <button className="playlist-track-action" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)}>{inPlaylist ? 'ADDED' : 'ADD'}</button> : null}
+                  {activePlaylist && !addingTracks ? <button className="playlist-track-action remove" type="button" onClick={() => updatePlaylistTracks(track.path, false)}>REMOVE</button> : null}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
       </section>
@@ -204,9 +267,9 @@ export function App() {
           </div>
         </div>
         <div className="player-controls">
-          <button className="control-button" type="button" onClick={playPrevious} disabled={!tracks.length}>PREV</button>
+          <button className="control-button" type="button" onClick={playPrevious} disabled={!visibleTracks.length}>PREV</button>
           <button className="control-button primary" type="button" onClick={togglePlayback} disabled={!currentTrack}>{isPlaying ? 'PAUSE' : 'PLAY'}</button>
-          <button className="control-button" type="button" onClick={playNext} disabled={!tracks.length}>NEXT</button>
+          <button className="control-button" type="button" onClick={playNext} disabled={!visibleTracks.length}>NEXT</button>
           <audio
             ref={audioRef}
             controls
