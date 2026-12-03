@@ -76,7 +76,6 @@ export function App() {
   const [showLyrics, setShowLyrics] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [showPlayer, setShowPlayer] = useState(false);
   const [error, setError] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lyricsPanelRef = useRef<HTMLElement>(null);
@@ -156,7 +155,6 @@ export function App() {
       const result = await desktop.chooseFolder();
       if (result) {
         applyScan(result, true);
-        setShowPlayer(false);
         setShowHome(true);
         setActiveFolderPath(null);
         setActivePlaylistId(null);
@@ -240,7 +238,6 @@ export function App() {
     audioRef.current?.pause();
     setPendingRestoreTime(null);
     setCurrentTrack(track);
-    setShowPlayer(true);
     setDuration(0);
     setQueuePaths(nextQueuePaths);
     setQueueIndex(nextQueueIndex);
@@ -399,7 +396,6 @@ export function App() {
   };
 
   const openHome = () => {
-    setShowPlayer(false);
     setShowHome(true);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -409,7 +405,6 @@ export function App() {
   };
 
   const openFolder = (folderPath: string) => {
-    setShowPlayer(false);
     setShowHome(false);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -419,7 +414,6 @@ export function App() {
   };
 
   const openPlaylist = (playlistIdToOpen: string) => {
-    setShowPlayer(false);
     setShowHome(false);
     setShowWrapped(false);
     setActiveFolderPath(null);
@@ -575,48 +569,51 @@ export function App() {
       onDrop={(event) => { void handleDrop(event); }}
     >
       {isDragActive ? <div className="drop-overlay">DROP MUSIC FOLDER TO OPEN</div> : null}
-      <header className="app-header">
-        <div>
-          <p className="eyebrow">DESKTOP EDITION</p>
-          <h1>mp3fy</h1>
+      <aside className="desktop-sidebar">
+        <div className="sidebar-brand"><span className="sidebar-mark">mp3fy</span><span className="sidebar-edition">DESKTOP</span></div>
+        <p className="sidebar-label">LIBRARY</p>
+        <nav className="playlist-nav" aria-label="Library and playlists">
+          <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}>HOME</button>
+          {playlists.map((playlist) => (
+            <button className={!showHome && !showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
+              {playlist.name}
+            </button>
+          ))}
+          <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
+        </nav>
+        <div className="sidebar-actions">
+          <button className="icon-action" type="button" onClick={createPlaylist} aria-label="Create playlist" title="Create playlist"><span className="icon-glyph" aria-hidden="true">♫+</span><span className="sr-only">Create playlist</span></button>
+          <button className="icon-action" type="button" onClick={() => void chooseFolder()} disabled={isLoading} aria-label="Add folder" title="Add folder"><span className="icon-glyph" aria-hidden="true">▣+</span><span className="sr-only">{isLoading ? 'Scanning' : 'Add folder'}</span></button>
         </div>
-        <div className="header-actions">
-          <button type="button" onClick={createPlaylist}>NEW PLAYLIST</button>
-          <button type="button" onClick={() => void chooseFolder()} disabled={isLoading}>
-            {isLoading ? 'SCANNING...' : 'ADD FOLDER'}
-          </button>
+        <p className="sidebar-label sidebar-folders-label">FOLDERS</p>
+        <div className="sidebar-folder-list">
+          {folderPaths.map((folder) => <button className={!showHome && activeFolderPath === folder ? 'sidebar-folder active' : 'sidebar-folder'} type="button" key={folder} onClick={() => openFolder(folder)} onContextMenu={(event) => { event.preventDefault(); removeFolder(folder); }}><span className="icon-glyph" aria-hidden="true">▣</span><span>{folderDisplayName(folder)}</span></button>)}
+          {!folderPaths.length ? <span className="sidebar-empty">No folders added</span> : null}
         </div>
-      </header>
+      </aside>
 
-      <nav className="playlist-nav" aria-label="Library and playlists">
-        <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}>HOME</button>
-        {playlists.map((playlist) => (
-          <button className={!showHome && !showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
-            {playlist.name}
-          </button>
-        ))}
-        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowPlayer(false); setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
-      </nav>
+      <div className="desktop-workspace">
+        <header className="app-header">
+          <div>
+            <p className="eyebrow">DESKTOP EDITION</p>
+            <h1>{showWrapped ? 'Wrapped' : activePlaylist?.name || activeFolderPath ? (activePlaylist?.name || folderDisplayName(activeFolderPath || '')) : 'Your library'}</h1>
+          </div>
+          <div className="workspace-status">{tracks.length} TRACKS <span>·</span> {folderPaths.length} FOLDERS</div>
+        </header>
 
-      {showPlayer && currentTrack ? (
-        <section className="player-screen">
-          <div className="player-screen-header"><button className="small-button" type="button" onClick={() => setShowPlayer(false)}>BACK</button><span className="now-playing-label">NOW PLAYING</span><button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE</button></div>
-          <div className="player-hero-art">{currentTrack.artworkUri ? <img src={currentTrack.artworkUri} alt="" /> : <span>mp3fy</span>}</div>
-          <div className="player-screen-copy"><p className="eyebrow">{activePlaylist?.name || 'LOCAL MUSIC'}</p><h2>{currentTrack.title}</h2>{currentTrack.artist ? <p>{currentTrack.artist}</p> : null}{currentTrack.album ? <small>{currentTrack.album}{currentTrack.trackNumber ? ` · #${currentTrack.trackNumber}` : ''}</small> : null}</div>
-          <div className="custom-progress"><input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={(event) => seekTo(Number(event.target.value))} disabled={!duration} aria-label="Song progress" /><div><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div></div>
-          <div className="player-screen-controls"><button className="control-button" type="button" onClick={changePlaybackMode}>ORDER: {playbackModeLabel(mode)}</button><button className="control-button" type="button" onClick={playPrevious}>PREV</button><button className="control-button primary" type="button" onClick={togglePlayback}>{isPlaying ? 'PAUSE' : 'PLAY'}</button><button className="control-button" type="button" onClick={playNext}>NEXT</button><button className="control-button" type="button" onClick={toggleRepeatMode}>REPEAT: {repeatMode === 'all' ? 'ALL' : 'ONE'}</button><button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button></div>
-        </section>
-      ) : showHome ? (
+        <div className={showQueue || showLyrics ? 'workspace-layout with-context' : 'workspace-layout'}>
+          <section className="content-view">
+          {showHome ? (
         <section className="home-panel">
           <div className="home-heading">
             <div>
               <p className="eyebrow">YOUR LIBRARY</p>
               <h2>{folderPaths.length} FOLDERS <span>·</span> {tracks.length} TRACKS</h2>
             </div>
-            {currentTrack ? <button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE ({queueTracks.length})</button> : null}
+            {currentTrack ? <button className="icon-button" type="button" onClick={() => setShowQueue((current) => !current)} aria-label="Open queue" title={`Open queue (${queueTracks.length})`}><span className="icon-glyph" aria-hidden="true">☷</span></button> : null}
           </div>
           <p className="section-heading">YOUR PLAYLISTS</p>
-          {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Create one from NEW PLAYLIST.</p>}
+          {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Use the <span className="inline-icon">♫+</span> action to create one.</p>}
           <p className="section-heading folders-heading">FOLDERS</p>
           {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)} onContextMenu={(event) => { event.preventDefault(); removeFolder(folder); }}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
         </section>
@@ -627,8 +624,8 @@ export function App() {
           <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
           <p className="wrapped-summary">Listening is counted while a track is audible. A play qualifies after 30 seconds.</p>
           <div className="wrapped-actions">
-            <button className="small-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy}>{backupBusy ? 'WORKING...' : 'EXPORT BACKUP'}</button>
-            <button className="small-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy}>IMPORT BACKUP</button>
+            <button className="icon-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy} aria-label="Export Wrapped backup" title="Export Wrapped backup"><span className="icon-glyph" aria-hidden="true">⇩</span></button>
+            <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><span className="icon-glyph" aria-hidden="true">⇧</span></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
           <div className="wrapped-grid">
@@ -657,17 +654,17 @@ export function App() {
           <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
-              <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
-              <button className="small-button" type="button" onClick={renamePlaylist}>RENAME</button>
-              <button className="small-button" type="button" onClick={() => void changePlaylistImage()}>ARTWORK</button>
-              <button className="small-button danger" type="button" onClick={deletePlaylist}>DELETE</button>
+              <button className="icon-button" type="button" onClick={() => setAddingTracks((current) => !current)} aria-label={addingTracks ? 'Finish adding songs' : 'Add songs'} title={addingTracks ? 'Finish adding songs' : 'Add songs'}><span className="icon-glyph" aria-hidden="true">{addingTracks ? '✓' : '+'}</span></button>
+              <button className="icon-button" type="button" onClick={renamePlaylist} aria-label="Rename playlist" title="Rename playlist"><span className="icon-glyph" aria-hidden="true">✎</span></button>
+              <button className="icon-button" type="button" onClick={() => void changePlaylistImage()} aria-label="Change playlist artwork" title="Change playlist artwork"><span className="icon-glyph" aria-hidden="true">▧</span></button>
+              <button className="icon-button danger" type="button" onClick={deletePlaylist} aria-label="Delete playlist" title="Delete playlist"><span className="icon-glyph" aria-hidden="true">×</span></button>
             </div>
           ) : null}
         </div>
         <div className="playback-toolbar">
-          <button className="small-button" type="button" onClick={changePlaybackMode}>ORDER: {playbackModeLabel(mode)}</button>
-          <button className="small-button" type="button" onClick={toggleRepeatMode}>REPEAT: {repeatMode === 'all' ? 'ALL' : 'ONE'}</button>
-          <button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE ({queueTracks.length})</button>
+          <button className="icon-button" type="button" onClick={changePlaybackMode} aria-label={`Playback order: ${playbackModeLabel(mode)}`} title={`Playback order: ${playbackModeLabel(mode)}`}><span className="icon-glyph" aria-hidden="true">{mode === 'shuffle' ? '⤨' : mode === 'listed' ? '☷' : 'A↕'}</span></button>
+          <button className="icon-button" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}><span className="icon-glyph" aria-hidden="true">{repeatMode === 'one' ? '↻¹' : '↻'}</span></button>
+          <button className="icon-button" type="button" onClick={() => setShowQueue((current) => !current)} aria-label={`Open queue (${queueTracks.length})`} title={`Open queue (${queueTracks.length})`}><span className="icon-glyph" aria-hidden="true">☷</span></button>
         </div>
         {error ? <p className="error-message">{error}</p> : null}
         {!folderPaths.length && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
@@ -690,10 +687,10 @@ export function App() {
                       <span>{track.title}</span>
                       <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' / ') || 'Unknown artist'}</span>
                     </span>
-                    <span className="play-hint">PLAY</span>
+                    <span className="play-hint" aria-hidden="true">▶</span>
                   </button>
-                  {activePlaylist && addingTracks ? <button className="playlist-track-action" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)}>{inPlaylist ? 'ADDED' : 'ADD'}</button> : null}
-                  {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="playlist-track-action" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`}>UP</button><button className="playlist-track-action" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`}>DOWN</button><button className="playlist-track-action remove" type="button" onClick={() => updatePlaylistTracks(track.path, false)}>REMOVE</button></div> : null}
+                  {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><span className="icon-glyph" aria-hidden="true">{inPlaylist ? '✓' : '+'}</span></button> : null}
+                  {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`} title="Move up"><span className="icon-glyph" aria-hidden="true">↑</span></button><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`} title="Move down"><span className="icon-glyph" aria-hidden="true">↓</span></button><button className="icon-button danger" type="button" onClick={() => updatePlaylistTracks(track.path, false)} aria-label={`Remove ${track.title} from playlist`} title="Remove from playlist"><span className="icon-glyph" aria-hidden="true">×</span></button></div> : null}
                 </li>
               );
             })}
@@ -702,6 +699,8 @@ export function App() {
       </section>
       )}
 
+          </section>
+          <aside className="context-rail">
       {showQueue ? (
         <aside className="queue-panel">
           <div className="queue-header">
@@ -709,7 +708,7 @@ export function App() {
               <p className="now-playing-label">PLAYING QUEUE</p>
               <p className="queue-summary">{queueTracks.length} track{queueTracks.length === 1 ? '' : 's'} · repeat {repeatMode}</p>
             </div>
-            <button className="small-button" type="button" onClick={clearQueue} disabled={!currentTrack}>CLEAR QUEUE</button>
+            <button className="icon-button" type="button" onClick={clearQueue} disabled={!currentTrack} aria-label="Clear queue" title="Clear queue"><span className="icon-glyph" aria-hidden="true">×</span></button>
           </div>
           {queueTracks.length ? (
             <ul className="queue-list">
@@ -723,7 +722,7 @@ export function App() {
                   key={`${track.path}-${index}`}
                 >
                   <span>{index + 1}. {track.title}</span>
-                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <span className="queue-actions"><button className="queue-move" type="button" onClick={() => reorderQueue(index, index - 1)} disabled={index - 1 === queueIndex || index === 0}>↑</button><button className="queue-move" type="button" onClick={() => reorderQueue(index, index + 1)} disabled={index + 1 === queueIndex || index === queueTracks.length - 1}>↓</button><button className="queue-remove" type="button" onClick={() => removeQueueItem(index)}>REMOVE</button></span>}
+                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <span className="queue-actions"><button className="queue-move" type="button" onClick={() => reorderQueue(index, index - 1)} disabled={index - 1 === queueIndex || index === 0} aria-label="Move up" title="Move up">↑</button><button className="queue-move" type="button" onClick={() => reorderQueue(index, index + 1)} disabled={index + 1 === queueIndex || index === queueTracks.length - 1} aria-label="Move down" title="Move down">↓</button><button className="queue-remove" type="button" onClick={() => removeQueueItem(index)} aria-label={`Remove ${track.title} from queue`} title="Remove from queue">×</button></span>}
                 </li>
               ))}
             </ul>
@@ -738,7 +737,7 @@ export function App() {
               <p className="now-playing-label">LYRICS</p>
               <p className="lyrics-title">{currentTrack?.title || 'Nothing selected'}</p>
             </div>
-            <button className="small-button" type="button" onClick={() => setShowLyrics(false)}>CLOSE</button>
+            <button className="icon-button" type="button" onClick={() => setShowLyrics(false)} aria-label="Close lyrics" title="Close lyrics"><span className="icon-glyph" aria-hidden="true">×</span></button>
           </div>
           {!lyrics ? <p className="empty-state">Load lyrics from LRCLIB.</p> : null}
           {lyrics?.kind === 'synced' ? <div className="lyrics-lines">{lyrics.lines.map((line, index) => <button className={index === activeLyricIndex ? 'lyrics-line active' : 'lyrics-line'} data-lyric-index={index} type="button" key={`${line.timestampMs}-${index}`} onClick={() => { const nextTime = line.timestampMs / 1000; if (audioRef.current) audioRef.current.currentTime = nextTime; setCurrentTime(nextTime); if (wrappedSession.current) wrappedSession.current.lastAudioTime = nextTime; if (currentTrack) savePlayback(currentTrack, nextTime); }}>{line.text || '♪'}</button>)}</div> : null}
@@ -748,8 +747,11 @@ export function App() {
           {lyrics?.kind === 'error' ? <p className="error-message">{lyrics.message}</p> : null}
         </aside>
       ) : null}
+          </aside>
+        </div>
+      </div>
 
-      <footer className={showPlayer ? 'player-bar player-bar-hidden' : 'player-bar'}>
+      <footer className="player-bar">
         <div className="now-playing">
           {currentTrack?.artworkUri ? <img className="player-artwork" src={currentTrack.artworkUri} alt="" /> : null}
           <div>
@@ -758,14 +760,20 @@ export function App() {
             {currentTrack?.artist ? <p className="now-playing-artist">{currentTrack.artist}</p> : null}
           </div>
         </div>
-        <div className="player-controls">
-          <button className="control-button" type="button" onClick={playPrevious} disabled={!visibleTracks.length}>PREV</button>
-          <button className="control-button primary" type="button" onClick={togglePlayback} disabled={!currentTrack}>{isPlaying ? 'PAUSE' : 'PLAY'}</button>
-          <button className="control-button" type="button" onClick={playNext} disabled={!visibleTracks.length}>NEXT</button>
-          <button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={!currentTrack || lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button>
+        <div className="player-bar-main">
+          <div className="player-controls">
+            <button className="control-button icon-control" type="button" onClick={playPrevious} disabled={!visibleTracks.length} aria-label="Previous track" title="Previous track">|◀</button>
+            <button className="control-button primary icon-control" type="button" onClick={togglePlayback} disabled={!currentTrack} aria-label={isPlaying ? 'Pause' : 'Play'} title={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? 'Ⅱ' : '▶'}</button>
+            <button className="control-button icon-control" type="button" onClick={playNext} disabled={!visibleTracks.length} aria-label="Next track" title="Next track">▶|</button>
+          </div>
+          <div className="player-progress">
+            <span>{formatTime(currentTime)}</span>
+            <input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={(event) => seekTo(Number(event.target.value))} disabled={!duration} aria-label="Song progress" />
+            <span>{formatTime(duration)}</span>
+          </div>
           <audio
+            className="audio-engine"
             ref={audioRef}
-            controls
             src={currentTrack?.uri}
             onLoadedMetadata={handleLoadedMetadata}
             onDurationChange={() => setDuration(Number.isFinite(audioRef.current?.duration) ? audioRef.current?.duration ?? 0 : 0)}
@@ -781,6 +789,12 @@ export function App() {
             }}
             onError={() => setError('This MP3 could not be opened for playback.')}
           />
+        </div>
+        <div className="player-bar-actions">
+          <button className="control-button icon-control" type="button" onClick={changePlaybackMode} aria-label={`Playback order: ${playbackModeLabel(mode)}`} title={`Playback order: ${playbackModeLabel(mode)}`}>{mode === 'shuffle' ? '⤨' : mode === 'listed' ? '☷' : 'A↕'}</button>
+          <button className="control-button icon-control" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}>{repeatMode === 'one' ? '↻¹' : '↻'}</button>
+          <button className="control-button icon-control" type="button" onClick={() => setShowQueue((current) => !current)} disabled={!currentTrack} aria-label="Open queue" title="Open queue">☷</button>
+          <button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={!currentTrack || lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button>
         </div>
       </footer>
     </main>

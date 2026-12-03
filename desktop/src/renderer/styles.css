@@ -1280,3 +1280,355 @@ input:focus-visible {
   border-color: #000000;
   box-shadow: none;
 }
+
+/* Desktop composition: Spotify-like navigation, workspace, context rail and player dock. */
+.app-shell {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  min-height: 620px;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 104px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.desktop-sidebar {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  overflow: auto;
+  border-right: 1px solid #000000;
+  background: #ffffff;
+  padding: 22px 14px 18px;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid #000000;
+  padding: 0 4px 16px;
+}
+
+.sidebar-mark {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.08em;
+}
+
+.sidebar-edition,
+.sidebar-label,
+.workspace-status,
+.sidebar-empty {
+  color: #555555;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sidebar-label {
+  margin: 22px 4px 7px;
+}
+
+.sidebar-folders-label {
+  margin-top: 28px;
+}
+
+.desktop-sidebar .playlist-nav {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+}
+
+.desktop-sidebar .nav-item {
+  width: 100%;
+  border: 0;
+  padding: 10px 9px;
+  text-align: left;
+}
+
+.sidebar-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.sidebar-actions button {
+  padding: 9px 9px;
+  text-align: left;
+}
+
+.sidebar-folder-list {
+  display: grid;
+  gap: 1px;
+}
+
+.sidebar-folder {
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid #eeeeee;
+  background: #ffffff;
+  color: #555555;
+  padding: 9px 4px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-folder:hover,
+.sidebar-folder.active {
+  background: #eeeeee;
+  color: #000000;
+}
+
+.desktop-workspace {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.desktop-workspace .app-header {
+  flex: 0 0 auto;
+  min-height: 86px;
+  padding: 18px 26px 14px;
+}
+
+.desktop-workspace .app-header h1 {
+  max-width: min(60vw, 720px);
+  overflow: hidden;
+  font-size: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-status {
+  align-self: center;
+  white-space: nowrap;
+}
+
+.workspace-status span {
+  color: #aaaaaa;
+  padding: 0 4px;
+}
+
+.workspace-layout {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.workspace-layout.with-context {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.content-view {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 26px 24px;
+}
+
+.content-view > .home-panel,
+.content-view > .library-panel,
+.content-view > .wrapped-panel {
+  min-height: 100%;
+  overflow: visible;
+}
+
+.context-rail {
+  min-width: 0;
+  overflow: auto;
+  border-left: 1px solid #000000;
+  background: #fafafa;
+  padding: 12px;
+}
+
+.context-rail .queue-panel,
+.context-rail .lyrics-panel {
+  max-height: none;
+  margin: 0 0 12px;
+  background: #ffffff;
+}
+
+.context-rail .lyrics-panel {
+  min-height: 260px;
+}
+
+.context-rail .empty-state {
+  padding: 36px 10px;
+}
+
+.player-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  min-width: 0;
+  min-height: 104px;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(320px, 1.8fr) minmax(250px, 1fr);
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid #000000;
+  background: #ffffff;
+  padding: 10px 18px 12px;
+}
+
+.now-playing {
+  min-width: 0;
+  gap: 10px;
+}
+
+.now-playing > div {
+  min-width: 0;
+}
+
+.now-playing-title {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar-main {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.player-controls {
+  justify-content: center;
+  gap: 5px;
+}
+
+.player-controls .control-button {
+  min-width: 54px;
+  padding: 8px 9px;
+}
+
+.player-progress {
+  display: grid;
+  grid-template-columns: 38px minmax(80px, 1fr) 38px;
+  align-items: center;
+  gap: 8px;
+  color: #555555;
+  font-size: 10px;
+  text-align: center;
+}
+
+.player-progress input {
+  width: 100%;
+  height: 18px;
+  accent-color: #000000;
+  cursor: pointer;
+}
+
+.player-bar-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.player-bar-actions .control-button {
+  padding: 8px 9px;
+}
+
+.audio-engine {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .workspace-layout.with-context {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+
+  .player-bar {
+    grid-template-columns: minmax(170px, 0.7fr) minmax(280px, 1.5fr) minmax(190px, 1fr);
+    gap: 10px;
+  }
+
+  .player-bar-actions .control-button:nth-child(-n + 2) {
+    display: none;
+  }
+}
+
+.icon-button {
+  display: inline-grid;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+}
+
+.icon-action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+}
+
+.icon-glyph {
+  display: inline-block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.icon-control {
+  min-width: 40px !important;
+  font-size: 16px !important;
+  letter-spacing: 0 !important;
+}
+
+.inline-icon {
+  color: #000000;
+  font-weight: 700;
+}
+
+.playlist-track-actions {
+  gap: 4px;
+}
+
+.playlist-track-actions .icon-button {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+}
+
+.play-hint {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+.queue-move,
+.queue-remove {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
