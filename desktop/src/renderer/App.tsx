@@ -161,6 +161,7 @@ export function App() {
   };
 
   const removeFolder = (folderToRemove: string) => {
+    if (!window.confirm(`Remove folder "${folderDisplayName(folderToRemove)}" from mp3fy? Your MP3 files will not be changed.`)) return;
     const nextFolderPaths = folderPaths.filter((folder) => folder !== folderToRemove);
     const nextTracks = tracks.filter((track) => !isTrackInFolder(track.path, folderToRemove));
     const nextPathStillLoaded = currentTrack && nextTracks.some((track) => track.path === currentTrack.path);
@@ -174,6 +175,10 @@ export function App() {
     }
     setFolderPaths(nextFolderPaths);
     setTracks(nextTracks);
+    if (activeFolderPath === folderToRemove) {
+      setActiveFolderPath(null);
+      setShowHome(true);
+    }
     setFolderArtwork((current) => {
       const next = { ...current };
       delete next[folderToRemove];
@@ -610,7 +615,7 @@ export function App() {
           <p className="section-heading">YOUR PLAYLISTS</p>
           {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Create one from NEW PLAYLIST.</p>}
           <p className="section-heading folders-heading">FOLDERS</p>
-          {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
+          {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)} onContextMenu={(event) => { event.preventDefault(); removeFolder(folder); }}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS · RIGHT-CLICK TO REMOVE</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
         </section>
       ) : showWrapped ? (
         <section className="wrapped-panel">
