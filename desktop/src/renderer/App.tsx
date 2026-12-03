@@ -728,12 +728,12 @@ export function App() {
         {filteredTracks.length ? (
           <>
           <div className="track-columns">
-            <span className="track-number"><SortHeader field="trackNumber" label="track number" text="#" sort={listSort} disabled={!trackNumberSortAvailable} onSort={() => changeListSort(nextHeaderSort(listSort, 'trackNumber', originalListSort))} /></span>
+            <span aria-hidden="true" />
             <span aria-hidden="true" />
             <SortHeader field="title" label="song title" text="TITLE / ARTIST" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'title', originalListSort))} />
+            <span className="track-number"><SortHeader field="trackNumber" label="track number" text="#" sort={listSort} disabled={!trackNumberSortAvailable} onSort={() => changeListSort(nextHeaderSort(listSort, 'trackNumber', originalListSort))} /></span>
             <span className="track-album"><SortHeader field="album" label="album title" text="ALBUM" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'album', originalListSort))} /></span>
             <span className="track-duration" aria-hidden="true">TIME</span>
-            <span aria-hidden="true" />
           </div>
           <ul className="track-list">
             {filteredTracks.map((track) => {
@@ -745,15 +745,15 @@ export function App() {
                     type="button"
                     onClick={() => playTrack(track)}
                   >
-                    <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
+                    {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <span className="play-hint" aria-hidden="true">▶</span>}
                     {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
                     <span className="track-copy">
                       <span>{track.title}</span>
                       <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
                     </span>
+                    <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
                     <span className="track-album" title={track.album}>{track.album || '—'}</span>
                     <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
-                    {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <span className="play-hint" aria-hidden="true">▶</span>}
                   </button>
                   {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><Icon name={inPlaylist ? 'check' : 'add'} /></button> : null}
                   {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`} title="Move up"><Icon name="arrow-up" /></button><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`} title="Move down"><Icon name="arrow-down" /></button><button className="icon-button danger" type="button" onClick={() => updatePlaylistTracks(track.path, false)} aria-label={`Remove ${track.title} from playlist`} title="Remove from playlist"><Icon name="close" /></button></div> : null}

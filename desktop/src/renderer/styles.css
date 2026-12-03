@@ -1700,7 +1700,7 @@ input:focus-visible {
 .track-columns,
 .track-list .track-row {
   display: grid;
-  grid-template-columns: 28px 42px minmax(0, 1.2fr) minmax(0, 1fr) 56px 22px;
+  grid-template-columns: 28px 42px minmax(0, 1.2fr) 36px minmax(0, 1fr) 56px;
   min-width: 0;
   align-items: center;
   gap: 12px;
@@ -1711,6 +1711,12 @@ input:focus-visible {
   padding: 10px 8px;
   font-size: 10px;
   letter-spacing: 0.12em;
+}
+
+.track-row > .play-hint,
+.track-row > .playing-bars {
+  margin-left: 0;
+  justify-self: center;
 }
 
 .track-columns .column-sort {
@@ -1811,7 +1817,7 @@ input:focus-visible {
 @container (max-width: 680px) {
   .track-columns,
   .track-list .track-row {
-    grid-template-columns: 28px 42px minmax(0, 1fr) 56px 22px;
+    grid-template-columns: 28px 42px minmax(0, 1fr) 36px 56px;
   }
 
   .track-album {
@@ -1822,7 +1828,7 @@ input:focus-visible {
 @container (max-width: 440px) {
   .track-columns,
   .track-list .track-row {
-    grid-template-columns: 42px minmax(0, 1fr) 56px 22px;
+    grid-template-columns: 28px 42px minmax(0, 1fr) 56px;
     gap: 8px;
   }
 
