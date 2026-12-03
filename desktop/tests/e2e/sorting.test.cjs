@@ -130,6 +130,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .play-hint')).opacity`), '1');
     await running.call('CSS.forcePseudoState', { nodeId: firstRow.result.nodeId, forcedPseudoClasses: [] });
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-leading .track-number')].map(span=>span.textContent)`), ['10', '2', '3', '1']);
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), false);
     await header('title');
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
@@ -167,10 +168,13 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await openFolder('Mixed albums');
     assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '3 TRACKS');
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), true);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-leading .track-number')].map(span=>span.textContent)`), ['1', '2', '3']);
     await header('album');
     await expectRows(['Foreign B', 'Foreign A', 'Foreign Missing']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-leading .track-number')].map(span=>span.textContent)`), ['1', '2', '3']);
     await header('album');
     await expectRows(['Foreign A', 'Foreign B', 'Foreign Missing']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-leading .track-number')].map(span=>span.textContent)`), ['1', '2', '3']);
     await header('album');
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="album"]').dataset.sortDirection`), 'none');
     await header('album');

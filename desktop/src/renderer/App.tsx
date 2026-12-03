@@ -727,8 +727,10 @@ export function App() {
             <span className="track-duration" aria-hidden="true">TIME</span>
           </div>
           <ul className="track-list">
-            {filteredTracks.map((track) => {
+            {filteredTracks.map((track, index) => {
               const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
+              const rowNumber = trackNumberSortAvailable ? track.trackNumber || '—' : String(index + 1);
+              const rowNumberLabel = trackNumberSortAvailable ? (track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable') : `Row ${index + 1}`;
               return (
                 <li className="track-entry" key={track.path}>
                   <button
@@ -738,7 +740,7 @@ export function App() {
                   >
                     <span className="track-leading">
                       {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <>
-                        <span className="track-number" aria-label={track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable'}>{track.trackNumber || '—'}</span>
+                        <span className="track-number" aria-label={rowNumberLabel}>{rowNumber}</span>
                         <span className="play-hint" aria-hidden="true">▶</span>
                       </>}
                     </span>
