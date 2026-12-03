@@ -75,6 +75,8 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     };
 
     assert.equal(await evaluate(`document.querySelectorAll('select').length`), 0, 'sorting and playback use no dropdowns');
+    assert.equal(await evaluate(`document.querySelector('.context-rail')`), null, 'closed panels must not create a blank grid row above the player');
+    assert.ok(await evaluate(`Math.abs(document.querySelector('.content-view').getBoundingClientRect().bottom-document.querySelector('footer').getBoundingClientRect().top)<1`));
     assert.equal(await evaluate(`document.querySelector('footer .now-playing-label')`), null);
     assert.equal(await evaluate(`document.body.innerText.includes('DESKTOP EDITION')`), false);
     assert.equal(await evaluate(`document.querySelector('.sidebar-edition').textContent`), 'DESKTOP');
@@ -147,6 +149,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await evaluate(`document.querySelector('audio').currentTime=2`);
     await evaluate(`document.querySelector('.player-bar-actions [aria-label="Open queue"]').click()`);
     await until(() => evaluate(`document.querySelectorAll('.queue-row').length===4`), 'visible queue');
+    assert.ok(await evaluate(`Math.abs(document.querySelector('.context-rail').getBoundingClientRect().top-document.querySelector('.content-view').getBoundingClientRect().top)<1`));
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('.queue-track-title')].map(span=>span.textContent)`), ['1. Beta', '2. Alpha', '3. Gamma', '4. Delta']);
     assert.equal(await evaluate(`document.querySelectorAll('.queue-move,.queue-current').length`), 0);
     assert.equal(await evaluate(`document.querySelector('.queue-row.current .playing-bars').getAttribute('aria-label')`), 'Playing');

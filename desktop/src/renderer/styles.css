@@ -1226,7 +1226,7 @@ input:focus-visible {
   border-radius: 0;
   border-bottom: 1px solid #eeeeee;
   color: #777777;
-  padding: 7px 4px;
+  padding: 10px 12px;
 }
 
 .lyrics-line.active {

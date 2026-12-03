@@ -764,7 +764,7 @@ export function App() {
       )}
 
           </section>
-          <aside className="context-rail">
+          {showQueue || showLyrics ? <aside className="context-rail">
       {showQueue ? (
         <aside className="queue-panel">
           <div className="queue-header">
@@ -818,7 +818,7 @@ export function App() {
           {lyrics?.kind === 'error' ? <p className="error-message">{lyrics.message}</p> : null}
         </aside>
       ) : null}
-          </aside>
+          </aside> : null}
         </div>
       </div>
 
