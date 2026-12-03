@@ -15,6 +15,10 @@ npm start
 
 The root Android development server is available with `npm run start:mobile`.
 
+Folder lists default to song-title ascending order. Use **Sort** to order by song title or album title in either direction. Album track-number sorting becomes available only when every song in the folder has the same nonempty album tag; track numbers sort numerically. Sort choices are remembered per folder. Custom playlists retain their manual order by default and can also be sorted for viewing without rewriting the playlist.
+
+Selecting a song builds its queue from the displayed list (including the current search filter), with that song first, followed by the songs below it, then those above it. In the player, **Playback order** can override this with title, artist, filename, or shuffle ordering. **As listed** restores the source order captured when playback started. These controls change the current queue without interrupting the song or borrowing tracks from another folder you browse. Sorting a view alone leaves an existing queue unchanged until you select a song from that view.
+
 The desktop app includes local MP3 folders, metadata/artwork, playback and editable queues, playlists, search, synced lyrics, Wrapped history, and backup import/export. Desktop state is stored in Electron's per-user app data directory; music files are read only.
 
 ## Ubuntu build and installation
@@ -62,3 +66,5 @@ To run the same regression against a production package, build with `npm run pac
 ```sh
 MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:restore
 ```
+
+Run `npm run test:e2e` for both restoration and sorting/queue regressions. These also cover track-number eligibility, ascending/descending lists, queue wrapping, player order overrides across folder navigation, and persistence across a cold restart. The same `MP3FY_TEST_APP` variable selects a packaged executable for the full suite.

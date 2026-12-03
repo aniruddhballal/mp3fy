@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
+import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, sortTracks, type ListSort, type ListSortField } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
-import { buildQueue, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
+import { buildQueue, moveQueueItem, nextQueueIndex, PLAYBACK_MODES, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
 import type { LyricsResult } from '../lyrics/lyrics';
 import { Icon } from './Icon';
@@ -59,8 +60,10 @@ export function App() {
   const [addingTracks, setAddingTracks] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<DesktopTrack | null>(null);
   const [queuePaths, setQueuePaths] = useState<string[]>([]);
+  const [queueSourcePaths, setQueueSourcePaths] = useState<string[]>([]);
   const [queueIndex, setQueueIndex] = useState(-1);
-  const [mode, setMode] = useState<PlaybackMode>('folder');
+  const [mode, setMode] = useState<PlaybackMode>('listed');
+  const [listSorts, setListSorts] = useState<Record<string, ListSort>>({});
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [showQueue, setShowQueue] = useState(false);
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
@@ -95,7 +98,10 @@ export function App() {
     : activeFolderPath ? tracks.filter((track) => isTrackInFolder(track.path, activeFolderPath)) : tracks;
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
-  const filteredTracks = filterTracks(tracksToRender, searchQuery);
+  const sortKey = addingTracks ? 'library' : activePlaylist ? `playlist:${activePlaylist.id}` : activeFolderPath ? `folder:${activeFolderPath}` : 'library';
+  const listSort = effectiveListSort(listSorts[sortKey] ?? (activePlaylist && !addingTracks ? PLAYLIST_LIST_SORT : DEFAULT_LIST_SORT), tracksToRender);
+  const trackNumberSortAvailable = canSortByTrackNumber(tracksToRender);
+  const filteredTracks = filterTracks(sortTracks(tracksToRender, listSort), searchQuery);
   const wrappedDays = wrappedPeriod === 'all' ? [] : wrappedPeriodDays(wrappedState, wrappedPeriod, localDayKey());
   const wrappedViewState = wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedDays);
   const wrappedTotalSeconds = totalWrappedSeconds(wrappedViewState);
@@ -110,11 +116,12 @@ export function App() {
     lyricsPanelRef.current.querySelector<HTMLElement>(`[data-lyric-index="${activeLyricIndex}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeLyricIndex, showLyrics]);
 
-  const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
+  const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode, nextSourcePaths = queueSourcePaths) => {
     persistState({ playback: track ? {
       path: track.path,
       currentTime: Math.max(0, Math.floor(currentTime)),
       queuePaths: nextQueuePaths,
+      sourcePaths: nextSourcePaths,
       queueIndex: nextQueueIndex,
       mode: nextMode,
       repeatMode: nextRepeatMode,
@@ -123,6 +130,12 @@ export function App() {
 
   const savePlayback = (track: DesktopTrack | null, currentTime: number) => {
     persistPlayback(track, currentTime);
+  };
+
+  const changeListSort = (nextSort: ListSort) => {
+    const nextSorts = { ...listSorts, [sortKey]: nextSort };
+    setListSorts(nextSorts);
+    persistState({ listSorts: nextSorts });
   };
 
   const applyScan = (result: FolderScanResult, append = false, explicitFolderPaths?: string[]) => {
@@ -177,8 +190,18 @@ export function App() {
       setCurrentTrack(null);
       setIsPlaying(false);
       setQueuePaths([]);
+      setQueueSourcePaths([]);
       setQueueIndex(-1);
       persistState({ playback: null });
+    } else if (currentTrack) {
+      const available = new Set(nextTracks.map(track => track.path));
+      const nextQueuePaths = queuePaths.filter(trackPath => available.has(trackPath));
+      const nextSourcePaths = queueSourcePaths.filter(trackPath => available.has(trackPath));
+      const nextQueueIndex = nextQueuePaths.indexOf(currentTrack.path);
+      setQueuePaths(nextQueuePaths);
+      setQueueSourcePaths(nextSourcePaths);
+      setQueueIndex(nextQueueIndex);
+      persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, nextQueueIndex, mode, repeatMode, nextSourcePaths);
     }
     setFolderPaths(nextFolderPaths);
     setTracks(nextTracks);
@@ -235,28 +258,32 @@ export function App() {
     }
   };
 
-  const startTrack = (track: DesktopTrack, nextQueuePaths: string[], nextQueueIndex: number) => {
+  const startTrack = (track: DesktopTrack, nextQueuePaths: string[], nextQueueIndex: number, nextMode = mode, nextSourcePaths = queueSourcePaths) => {
     audioRef.current?.pause();
+    if (currentTrack?.path === track.path && audioRef.current) audioRef.current.currentTime = 0;
     setPendingRestoreTime(null);
     setCurrentTrack(track);
-    setDuration(0);
+    setCurrentTime(0);
+    setDuration(track.durationSeconds ?? 0);
     setQueuePaths(nextQueuePaths);
     setQueueIndex(nextQueueIndex);
     wrappedSession.current = { path: track.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
-    persistPlayback(track, 0, nextQueuePaths, nextQueueIndex);
+    persistPlayback(track, 0, nextQueuePaths, nextQueueIndex, nextMode, repeatMode, nextSourcePaths);
     window.setTimeout(() => void audioRef.current?.play().catch(() => undefined), 0);
   };
 
   const playTrack = (track: DesktopTrack) => {
-    const built = buildQueue(visibleTracks, track, mode, shuffleHistory.current);
+    const built = buildQueue(filteredTracks, track, 'listed');
     const nextQueuePaths = built.tracks.map((item) => item.path);
-    if (mode === 'shuffle') shuffleHistory.current = nextQueuePaths;
-    startTrack(track, nextQueuePaths, built.index);
+    const nextSourcePaths = filteredTracks.map(item => item.path);
+    setQueueSourcePaths(nextSourcePaths);
+    setMode('listed');
+    startTrack(track, nextQueuePaths, built.index, 'listed', nextSourcePaths);
   };
 
   const playNext = () => {
     if (!queueTracks.length) {
-      if (visibleTracks.length) playTrack(visibleTracks[0]);
+      if (filteredTracks.length) playTrack(filteredTracks[0]);
       return;
     }
     const nextIndex = nextQueueIndex(queueIndex, queueTracks.length, repeatMode);
@@ -275,11 +302,12 @@ export function App() {
     if (previousIndex >= 0) startTrack(queueTracks[previousIndex], queuePaths, previousIndex);
   };
 
-  const changePlaybackMode = () => {
-    const nextMode = nextPlaybackMode(mode);
+  const changePlaybackMode = (nextMode: PlaybackMode) => {
     setMode(nextMode);
     if (!currentTrack) return;
-    const built = buildQueue(visibleTracks, currentTrack, nextMode, shuffleHistory.current);
+    const source = queueSourcePaths.length ? queueSourcePaths : queuePaths;
+    const sourceTracks = source.map(trackPath => tracks.find(track => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
+    const built = buildQueue(sourceTracks, currentTrack, nextMode, shuffleHistory.current);
     const nextQueuePaths = built.tracks.map((track) => track.path);
     if (nextMode === 'shuffle') shuffleHistory.current = nextQueuePaths;
     setQueuePaths(nextQueuePaths);
@@ -299,18 +327,21 @@ export function App() {
     const nextQueueIndex = index < queueIndex ? queueIndex - 1 : queueIndex;
     const nextRepeatMode: RepeatMode = nextQueuePaths.length <= 1 ? 'one' : repeatMode;
     setQueuePaths(nextQueuePaths);
+    const nextSourcePaths = queueSourcePaths.filter(trackPath => trackPath !== queuePaths[index]);
+    setQueueSourcePaths(nextSourcePaths);
     setQueueIndex(nextQueueIndex);
     setRepeatMode(nextRepeatMode);
-    if (currentTrack) persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, nextQueueIndex, mode, nextRepeatMode);
+    if (currentTrack) persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, nextQueueIndex, mode, nextRepeatMode, nextSourcePaths);
   };
 
   const clearQueue = () => {
     if (!currentTrack || !window.confirm('Clear the upcoming queue? The current song will remain.')) return;
     const nextQueuePaths = [currentTrack.path];
     setQueuePaths(nextQueuePaths);
+    setQueueSourcePaths(nextQueuePaths);
     setQueueIndex(0);
     setRepeatMode('one');
-    persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, 0, mode, 'one');
+    persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, 0, mode, 'one', nextQueuePaths);
   };
 
   const reorderQueue = (from: number, to: number) => {
@@ -429,6 +460,7 @@ export function App() {
       if (cancelled) return;
       appState.current = state;
       setPlaylists(state.playlists);
+      setListSorts(state.listSorts ?? {});
       setWrappedState(state.wrapped);
       setStateReady(true);
       const savedFolderPaths = state.selectedFolderPaths.length ? state.selectedFolderPaths : (state.selectedFolderPath ? [state.selectedFolderPath] : []);
@@ -488,6 +520,7 @@ export function App() {
     const nextQueuePaths = restoredQueuePaths.includes(saved.path) ? restoredQueuePaths : [saved.path];
     const nextQueueIndex = Math.max(0, nextQueuePaths.indexOf(saved.path));
     setQueuePaths(nextQueuePaths);
+    setQueueSourcePaths((saved.sourcePaths ?? saved.queuePaths).filter(trackPath => tracks.some(track => track.path === trackPath)));
     setQueueIndex(nextQueueIndex);
     setMode(saved.mode);
     setRepeatMode(saved.repeatMode);
@@ -681,7 +714,19 @@ export function App() {
           ) : null}
         </div>
         <div className="playback-toolbar">
-          <button className="icon-button" type="button" onClick={changePlaybackMode} aria-label={`Playback order: ${playbackModeLabel(mode)}`} title={`Playback order: ${playbackModeLabel(mode)}`}><Icon name={mode === 'shuffle' ? 'shuffle' : 'list'} /></button>
+          <div className="list-sort-controls">
+            <label htmlFor="list-sort-field">SORT</label>
+            <select id="list-sort-field" aria-label="Sort songs by" value={listSort.field} onChange={event => changeListSort({ field: event.target.value as ListSortField, direction: 'asc' })}>
+              {activePlaylist && !addingTracks ? <option value="listed">Playlist order</option> : null}
+              <option value="title">Song title</option>
+              <option value="album">Album title</option>
+              <option value="trackNumber" disabled={!trackNumberSortAvailable}>Track number{trackNumberSortAvailable ? '' : ' (single album)'}</option>
+            </select>
+            <select aria-label="Sort direction" value={listSort.direction} onChange={event => changeListSort({ ...listSort, direction: event.target.value as ListSort['direction'] })}>
+              <option value="asc">Ascending</option>
+              <option value="desc">Descending</option>
+            </select>
+          </div>
           <button className="icon-button" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}><Icon name="repeat" /></button>
           <button className="icon-button" type="button" onClick={() => setShowQueue((current) => !current)} aria-label={`Open queue (${queueTracks.length})`} title={`Open queue (${queueTracks.length})`}><Icon name="queue" /></button>
         </div>
@@ -823,7 +868,12 @@ export function App() {
           />
         </div>
         <div className="player-bar-actions">
-          <button className="control-button icon-control" type="button" onClick={changePlaybackMode} aria-label={`Playback order: ${playbackModeLabel(mode)}`} title={`Playback order: ${playbackModeLabel(mode)}`}><Icon name={mode === 'shuffle' ? 'shuffle' : 'list'} /></button>
+          <label className="playback-order-select" title="Change the current queue's playback order">
+            <Icon name={mode === 'shuffle' ? 'shuffle' : 'list'} size={16} />
+            <select aria-label="Playback order" value={mode} onChange={event => changePlaybackMode(event.target.value as PlaybackMode)} disabled={!currentTrack}>
+              {PLAYBACK_MODES.map(playbackMode => <option key={playbackMode} value={playbackMode}>{playbackModeLabel(playbackMode)}</option>)}
+            </select>
+          </label>
           <button className="control-button icon-control" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}><Icon name="repeat" /></button>
           <button className="control-button icon-control" type="button" onClick={() => setShowQueue((current) => !current)} disabled={!currentTrack} aria-label="Open queue" title="Open queue"><Icon name="queue" /></button>
           <button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={!currentTrack || lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button>

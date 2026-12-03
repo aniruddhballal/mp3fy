@@ -9,17 +9,45 @@ function track(path: string, title: string): DesktopTrack {
 
 const tracks = [track('z.mp3', 'Zulu'), track('a.mp3', 'Alpha'), track('m.mp3', 'Mike')];
 
-test('cycles through folder, title, shuffle, and listed playback modes', () => {
+test('listed playback puts the selected song first, then wraps earlier songs to the end', () => {
+  const displayed = [...tracks];
+  const result = buildQueue(displayed, tracks[1], 'listed');
+  assert.equal(result.index, 0);
+  assert.deepEqual(result.tracks.map(item => item.path), ['a.mp3', 'm.mp3', 'z.mp3']);
+  assert.deepEqual(displayed, tracks);
+});
+
+test('cycles through filename, title, artist, shuffle, and listed playback modes', () => {
   assert.equal(nextPlaybackMode('folder'), 'title');
-  assert.equal(nextPlaybackMode('title'), 'shuffle');
+  assert.equal(nextPlaybackMode('title'), 'artist');
+  assert.equal(nextPlaybackMode('artist'), 'shuffle');
   assert.equal(nextPlaybackMode('shuffle'), 'listed');
   assert.equal(nextPlaybackMode('listed'), 'folder');
 });
 
 test('builds filename and title queues around the selected track', () => {
-  assert.deepEqual(buildQueue(tracks, tracks[0], 'folder').tracks.map((item) => item.path), ['a.mp3', 'm.mp3', 'z.mp3']);
-  assert.deepEqual(buildQueue(tracks, tracks[0], 'title').tracks.map((item) => item.title), ['Alpha', 'Mike', 'Zulu']);
-  assert.deepEqual(buildQueue(tracks, tracks[1], 'listed').tracks.map((item) => item.path), ['z.mp3', 'a.mp3', 'm.mp3']);
+  assert.deepEqual(buildQueue(tracks, tracks[0], 'folder').tracks.map((item) => item.path), ['z.mp3', 'a.mp3', 'm.mp3']);
+  assert.deepEqual(buildQueue(tracks, tracks[2], 'title').tracks.map((item) => item.title), ['Mike', 'Zulu', 'Alpha']);
+  assert.deepEqual(buildQueue(tracks, tracks[1], 'listed').tracks.map((item) => item.path), ['a.mp3', 'm.mp3', 'z.mp3']);
+});
+
+test('artist playback sorts by embedded artist then title while keeping the current song first', () => {
+  const songs = [
+    { ...tracks[0], artist: 'Artist B' },
+    { ...tracks[1], artist: 'Artist A' },
+    { ...tracks[2], artist: 'Artist A' },
+    { ...track('unknown.mp3', 'Unknown'), artist: '' },
+  ];
+  assert.deepEqual(buildQueue(songs, songs[2], 'artist').tracks.map(item => item.title), ['Mike', 'Zulu', 'Unknown', 'Alpha']);
+});
+
+test('switching playback order can restore the original displayed order without mutating it', () => {
+  const displayed = [...tracks];
+  const shuffled = buildQueue(displayed, tracks[1], 'shuffle', [], () => 0);
+  const restored = buildQueue(displayed, tracks[1], 'listed');
+  assert.equal(shuffled.tracks[0].path, tracks[1].path);
+  assert.deepEqual(restored.tracks.map(item => item.path), ['a.mp3', 'm.mp3', 'z.mp3']);
+  assert.deepEqual(displayed, tracks);
 });
 
 test('shuffle starts with the selected track and avoids the previous upcoming order', () => {

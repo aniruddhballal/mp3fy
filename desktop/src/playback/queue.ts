@@ -1,6 +1,8 @@
 import type { DesktopTrack } from '../library/types';
+import { compareTrackText } from '../library/sort';
 
-export type PlaybackMode = 'folder' | 'title' | 'shuffle' | 'listed';
+export const PLAYBACK_MODES = ['listed', 'folder', 'title', 'artist', 'shuffle'] as const;
+export type PlaybackMode = typeof PLAYBACK_MODES[number];
 export type RepeatMode = 'all' | 'one';
 
 export type BuiltQueue = {
@@ -9,11 +11,15 @@ export type BuiltQueue = {
 };
 
 export function nextPlaybackMode(mode: PlaybackMode): PlaybackMode {
-  return mode === 'folder' ? 'title' : mode === 'title' ? 'shuffle' : mode === 'shuffle' ? 'listed' : 'folder';
+  return PLAYBACK_MODES[(PLAYBACK_MODES.indexOf(mode) + 1) % PLAYBACK_MODES.length];
 }
 
 export function playbackModeLabel(mode: PlaybackMode) {
-  return mode === 'folder' ? 'A-Z' : mode === 'title' ? 'a-z' : mode === 'shuffle' ? 'SHUFFLE' : 'LISTED';
+  return { folder: 'Filename A–Z', title: 'Song title A–Z', artist: 'Artist A–Z', shuffle: 'Shuffle', listed: 'As listed' }[mode];
+}
+
+export function isPlaybackMode(value: unknown): value is PlaybackMode {
+  return PLAYBACK_MODES.some(mode => mode === value);
 }
 
 function compareFolder(a: DesktopTrack, b: DesktopTrack) {
@@ -21,7 +27,14 @@ function compareFolder(a: DesktopTrack, b: DesktopTrack) {
 }
 
 function compareTitle(a: DesktopTrack, b: DesktopTrack) {
-  return a.title.localeCompare(b.title) || a.path.localeCompare(b.path);
+  return compareTrackText(a.title, b.title) || a.path.localeCompare(b.path);
+}
+
+function compareArtist(a: DesktopTrack, b: DesktopTrack) {
+  const left = a.artist.trim();
+  const right = b.artist.trim();
+  if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
+  return compareTrackText(left, right) || compareTitle(a, b);
 }
 
 export function buildQueue(tracks: readonly DesktopTrack[], selectedTrack: DesktopTrack, mode: PlaybackMode, previousShufflePaths: readonly string[] = [], random = Math.random): BuiltQueue {
@@ -46,8 +59,9 @@ export function buildQueue(tracks: readonly DesktopTrack[], selectedTrack: Deskt
 
   const orderedTracks = mode === 'listed'
     ? scopedTracks
-    : [...scopedTracks].sort(mode === 'folder' ? compareFolder : compareTitle);
-  return { tracks: orderedTracks, index: Math.max(0, orderedTracks.findIndex((track) => track.path === selectedTrack.path)) };
+    : [...scopedTracks].sort(mode === 'folder' ? compareFolder : mode === 'artist' ? compareArtist : compareTitle);
+  const selectedIndex = Math.max(0, orderedTracks.findIndex((track) => track.path === selectedTrack.path));
+  return { tracks: [...orderedTracks.slice(selectedIndex), ...orderedTracks.slice(0, selectedIndex)], index: 0 };
 }
 
 export function nextQueueIndex(currentIndex: number, queueLength: number, repeatMode: RepeatMode): number {

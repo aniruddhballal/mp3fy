@@ -3,7 +3,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/types';
 import { mediaUriForPath } from '../library/metadata';
-import type { PlaybackMode, RepeatMode } from '../playback/queue';
+import { isPlaybackMode, type PlaybackMode, type RepeatMode } from '../playback/queue';
+import { sanitizeListSorts } from '../library/sort';
 import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappedState';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
@@ -60,11 +61,12 @@ function parseState(value: unknown): DesktopAppState {
   const trackTotals = wrapped?.trackTotals && typeof wrapped.trackTotals === 'object' ? wrapped.trackTotals : {};
   const dailySeconds = wrapped?.dailySeconds && typeof wrapped.dailySeconds === 'object' ? wrapped.dailySeconds : {};
   const dailyTrackTotals = wrapped?.dailyTrackTotals && typeof wrapped.dailyTrackTotals === 'object' ? wrapped.dailyTrackTotals : {};
-  const mode: PlaybackMode = playbackRecord?.mode === 'title' || playbackRecord?.mode === 'shuffle' || playbackRecord?.mode === 'listed' ? playbackRecord.mode : 'folder';
+  const mode: PlaybackMode = isPlaybackMode(playbackRecord?.mode) ? playbackRecord.mode : 'listed';
   const repeatMode: RepeatMode = playbackRecord?.repeatMode === 'one' ? 'one' : 'all';
   return {
     selectedFolderPath: typeof state.selectedFolderPath === 'string' ? state.selectedFolderPath : null,
     selectedFolderPaths,
+    listSorts: sanitizeListSorts(state.listSorts),
     cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack).map((track) => ({ ...track, uri: mediaUriForPath(track.path) })) : [],
     playlists: Array.isArray(state.playlists) ? state.playlists.filter((playlist): playlist is DesktopPlaylist => validPlaylist(playlist)).map((playlist) => ({ ...playlist, imageUri: playlist.imageUri ?? null })) : [],
     playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'
@@ -72,6 +74,7 @@ function parseState(value: unknown): DesktopAppState {
         path: playbackRecord.path,
         currentTime: Math.max(0, playbackRecord.currentTime),
         queuePaths: Array.isArray(playbackRecord.queuePaths) ? playbackRecord.queuePaths.filter((trackPath): trackPath is string => typeof trackPath === 'string') : [playbackRecord.path],
+        sourcePaths: Array.isArray(playbackRecord.sourcePaths) ? playbackRecord.sourcePaths.filter((trackPath): trackPath is string => typeof trackPath === 'string') : undefined,
         queueIndex: typeof playbackRecord.queueIndex === 'number' ? playbackRecord.queueIndex : 0,
         mode,
         repeatMode,

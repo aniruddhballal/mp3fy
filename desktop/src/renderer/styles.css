@@ -1095,6 +1095,63 @@ input:focus-visible {
 .playback-toolbar {
   gap: 6px;
   margin: 14px 0 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.list-sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.list-sort-controls > label {
+  margin-right: 3px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.list-sort-controls select,
+.playback-order-select {
+  min-height: 36px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+  font-size: 11px;
+}
+
+.list-sort-controls select {
+  max-width: 200px;
+  padding: 7px 9px;
+}
+
+.playback-order-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 8px;
+}
+
+.playback-order-select select {
+  min-width: 0;
+  max-width: 138px;
+  align-self: stretch;
+  border: 0;
+  border-radius: 0;
+  background: inherit;
+  color: inherit;
+  padding: 6px 4px;
+  font: inherit;
+}
+
+.list-sort-controls select:focus-visible,
+.playback-order-select select:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
 }
 
 .small-button,
@@ -1577,9 +1634,6 @@ input:focus-visible {
     gap: 10px;
   }
 
-  .player-bar-actions .control-button:nth-child(-n + 2) {
-    display: none;
-  }
 }
 
 .icon-button {

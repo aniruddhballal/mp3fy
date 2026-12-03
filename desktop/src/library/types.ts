@@ -1,5 +1,6 @@
 import type { PlaybackMode, RepeatMode } from '../playback/queue';
 import type { DesktopWrappedState } from '../wrapped/wrappedState';
+import type { ListSort } from './sort';
 
 export type DesktopTrack = {
   path: string;
@@ -28,6 +29,7 @@ export type DesktopPlaybackState = {
   path: string;
   currentTime: number;
   queuePaths: string[];
+  sourcePaths?: string[];
   queueIndex: number;
   mode: PlaybackMode;
   repeatMode: RepeatMode;
@@ -40,4 +42,5 @@ export type DesktopAppState = {
   playlists: DesktopPlaylist[];
   playback: DesktopPlaybackState | null;
   wrapped: DesktopWrappedState;
+  listSorts?: Record<string, ListSort>;
 };
