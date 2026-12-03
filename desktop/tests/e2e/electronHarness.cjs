@@ -17,8 +17,8 @@ async function until(check, description, timeout = 15000) {
   throw new Error(`Timed out: ${description}`);
 }
 
-async function launch(profile) {
-  const flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0'];
+async function launch(profile, extraFlags = []) {
+  const flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0', ...extraFlags];
   const packagedApp = process.env.MP3FY_TEST_APP;
   const environment = { ...process.env };
   delete environment.ELECTRON_RUN_AS_NODE;

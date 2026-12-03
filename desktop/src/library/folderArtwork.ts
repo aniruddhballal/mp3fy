@@ -4,7 +4,7 @@ import path from 'node:path';
 const preferredNames = ['folder', 'cover', 'artwork', 'albumart', 'album-art', 'thumbnail', 'image'];
 const extensions = new Map([['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp']]);
 
-export async function loadFolderArtwork(folderPath: string): Promise<string | null> {
+export async function loadFolderArtwork(folderPath: string, resize?: (bytes: Uint8Array, format: string) => string | null): Promise<string | null> {
   try {
     const entries = (await readdir(folderPath, { withFileTypes: true }))
       .filter((entry) => entry.isFile())
@@ -19,7 +19,9 @@ export async function loadFolderArtwork(folderPath: string): Promise<string | nu
     })[0];
     if (!selected) return null;
     const extension = path.extname(selected).slice(1).toLocaleLowerCase();
-    return `data:${extensions.get(extension)};base64,${(await readFile(path.join(folderPath, selected))).toString('base64')}`;
+    const bytes = await readFile(path.join(folderPath, selected));
+    const format = extensions.get(extension)!;
+    return resize ? resize(bytes, format) : `data:${format};base64,${bytes.toString('base64')}`;
   } catch {
     return null;
   }

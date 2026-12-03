@@ -1,14 +1,30 @@
+import { existsSync } from 'node:fs';
+import { useSoftwareRendering } from './graphicsPolicy';
+import { thumbnail } from './library/thumbnail';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { loadTrackDetails } from './library/metadata';
+import { loadTrackDetails, loadTrackArtwork } from './library/metadata';
 import { scanFolder, scanSubfolders } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
 import { flushAppState, loadAppState, saveAppState } from './storage/appState';
 
+if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
+const ownsProfile = app.requestSingleInstanceLock();
+if (!ownsProfile) app.quit();
+
 let mainWindow: BrowserWindow | null = null;
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+app.on('child-process-gone', (_event, details) => {
+  if (details.reason !== 'clean-exit') console.error(`${details.type} process stopped: ${details.reason} (${details.exitCode})`);
+});
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'mp3fy-media',
@@ -86,9 +102,14 @@ ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) =
   return loadTrackDetails(filePath);
 });
 
+ipcMain.handle('library:load-track-artwork', async (_event, filePath: unknown) => {
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
+  return loadTrackArtwork(filePath, thumbnail);
+});
+
 ipcMain.handle('library:load-folder-artwork', async (_event, folderPath: unknown) => {
   if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
-  return loadFolderArtwork(folderPath);
+  return loadFolderArtwork(folderPath, thumbnail);
 });
 
 ipcMain.handle('library:choose-image', async () => {
@@ -138,6 +159,7 @@ ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
 });
 
 app.whenReady().then(() => {
+  if (!ownsProfile) return;
   protocol.handle('mp3fy-media', async (request) => {
     return serveMedia(request);
   });

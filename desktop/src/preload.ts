@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   chooseParentFolder: () => ipcRenderer.invoke('library:choose-parent-folder'),
   scanFolder: (folderPath: string) => ipcRenderer.invoke('library:scan-folder', folderPath),
   loadTrackDetails: (filePath: string) => ipcRenderer.invoke('library:load-track-details', filePath),
+  loadTrackArtwork: (filePath: string) => ipcRenderer.invoke('library:load-track-artwork', filePath) as Promise<string | null>,
   loadFolderArtwork: (folderPath: string) => ipcRenderer.invoke('library:load-folder-artwork', folderPath) as Promise<string | null>,
   chooseImage: () => ipcRenderer.invoke('library:choose-image') as Promise<string | null>,
   getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,

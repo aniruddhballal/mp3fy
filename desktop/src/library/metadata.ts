@@ -2,7 +2,11 @@ import { parseFile } from 'music-metadata';
 import path from 'node:path';
 import type { DesktopTrack } from './types';
 
-const metadataCache = new Map<string, Promise<DesktopTrack>>();
+import { PromiseCache, createTaskPool } from './taskPool';
+
+const metadataCache = new PromiseCache<DesktopTrack>(2048);
+const artworkCache = new PromiseCache<string | null>(96);
+const run = createTaskPool(4);
 
 function fallbackMetadata(filename: string) {
   const baseName = filename.replace(/\.mp3$/i, '').trim();
@@ -35,19 +39,11 @@ export function mediaUriForPath(filePath: string): string {
   return `mp3fy-media://track?path=${encodeURIComponent(filePath)}`;
 }
 
-function artworkDataUri(picture: { format: string; data: Uint8Array } | undefined) {
-  if (!picture?.data?.length) return null;
-  return `data:${picture.format};base64,${Buffer.from(picture.data).toString('base64')}`;
-}
-
 export function loadTrackDetails(filePath: string): Promise<DesktopTrack> {
-  const cached = metadataCache.get(filePath);
-  if (cached) return cached;
-
-  const request = (async () => {
+  return metadataCache.get(filePath, () => run(async () => {
     const fallback = trackFromPath(filePath);
     try {
-      const parsed = await parseFile(filePath, { skipCovers: false });
+      const parsed = await parseFile(filePath, { skipCovers: true });
       const duration = parsed.format.duration;
       return {
         ...fallback,
@@ -56,13 +52,20 @@ export function loadTrackDetails(filePath: string): Promise<DesktopTrack> {
         album: parsed.common.album?.trim() || '',
         trackNumber: parsed.common.trackNumber ? String(parsed.common.trackNumber) : '',
         durationSeconds: typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? duration : null,
-        artworkUri: artworkDataUri(parsed.common.picture?.[0]),
+        artworkUri: null,
       };
     } catch {
       return fallback;
     }
-  })();
+  }));
+}
 
-  metadataCache.set(filePath, request);
-  return request;
+export function loadTrackArtwork(filePath: string, resize: (bytes: Uint8Array, format: string) => string | null): Promise<string | null> {
+  return artworkCache.get(filePath, () => run(async () => {
+    try {
+      const parsed = await parseFile(filePath, { skipCovers: false });
+      const picture = parsed.common.picture?.[0];
+      return picture ? resize(picture.data, picture.format) : null;
+    } catch { return null; }
+  }));
 }

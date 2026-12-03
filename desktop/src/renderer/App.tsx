@@ -1,3 +1,4 @@
+import { TrackArtwork } from './TrackArtwork';
 import { saveThroughBridge } from '../storage/saveBridge';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
@@ -156,7 +157,9 @@ export function App() {
     scanGeneration.current = generation;
     const nextFolderPaths = explicitFolderPaths ?? (append ? [...folderPaths, result.folderPath] : [result.folderPath]);
     const uniqueFolderPaths = [...new Set(nextFolderPaths)];
-    const nextTracks = [...new Map((append ? [...tracks, ...result.tracks] : result.tracks).map((track) => [track.path, track])).values()];
+    const known = new Map(tracks.map(track => [track.path, track]));
+    const scanned = result.tracks.map(track => known.get(track.path) ?? track);
+    const nextTracks = [...new Map((append ? [...tracks, ...scanned] : scanned).map(track => [track.path, track])).values()];
     setFolderPaths(uniqueFolderPaths);
     setTracks(nextTracks);
     persistState({ selectedFolderPath: uniqueFolderPaths[0] ?? null, selectedFolderPaths: uniqueFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
@@ -164,15 +167,22 @@ export function App() {
       .then((artwork) => setFolderArtwork((current) => ({ ...current, [result.folderPath]: artwork })))
       .catch(() => undefined);
 
-    void Promise.all(result.tracks.map((track) => desktop.loadTrackDetails(track.path)))
-      .then((detailedTracks) => {
+    void (async () => {
+      const detailsByPath = new Map<string, DesktopTrack>();
+      for (let offset = 0; offset < result.tracks.length; offset += 16) {
         if (generation !== scanGeneration.current) return;
-        const detailsByPath = new Map(detailedTracks.map((track) => [track.path, track]));
-        const mergedDetails = nextTracks.map((track) => detailsByPath.get(track.path) ?? track);
-        setTracks(mergedDetails);
-        persistState({ cachedTracks: mergedDetails.map(withoutArtwork) });
-      })
-      .catch(() => undefined);
+        const batch = await Promise.all(result.tracks.slice(offset, offset + 16).map(track => desktop.loadTrackDetails(track.path)));
+        if (generation !== scanGeneration.current) return;
+        for (const track of batch) detailsByPath.set(track.path, track);
+        const batchByPath = new Map(batch.map(track => [track.path, track]));
+        setTracks(current => current.map(track => batchByPath.has(track.path) ? { ...batchByPath.get(track.path)!, artworkUri: track.artworkUri } : track));
+        // Yield between batches so scrolling and input do not wait for a full scan.
+        await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      }
+      if (generation !== scanGeneration.current) return;
+      const merged = nextTracks.map(track => detailsByPath.get(track.path) ?? track);
+      persistState({ cachedTracks: merged.map(withoutArtwork) });
+    })().catch(() => setError('Some track metadata could not be refreshed. Your saved library is still available.'));
   };
 
   const chooseFolder = async () => {
@@ -513,7 +523,11 @@ export function App() {
           .then((artwork) => { if (!cancelled) setFolderArtwork(Object.fromEntries(artwork)); })
           .catch(() => undefined);
         void Promise.all(savedFolderPaths.map((folder) => desktop.scanFolder(folder)))
-          .then((results) => { if (!cancelled) applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap((result) => result.tracks) }, false, savedFolderPaths); })
+          .then((results) => {
+            if (cancelled) return;
+            const cached = new Map(state.cachedTracks.map(track => [track.path, track]));
+            applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap(result => result.tracks).map(track => cached.get(track.path) ?? track) }, false, savedFolderPaths);
+          })
           .catch(() => { if (!cancelled) setError('One or more saved folders are no longer available.'); });
         return;
       }
@@ -672,7 +686,7 @@ export function App() {
                         <span className="play-hint" aria-hidden="true">▶</span>
                       </>}
                     </span>
-                    {track.artworkUri ? <img className="track-artwork" loading="lazy" decoding="async" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
+                    <TrackArtwork path={track.path} artwork={track.artworkUri} className="track-artwork" />
                     <span className="track-copy">
                       <span>{track.title}</span>
                       <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
@@ -739,7 +753,7 @@ export function App() {
           <p className="section-heading">YOUR PLAYLISTS</p>
           {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Use the <span className="inline-icon">♫+</span> action to create one.</p>}
           <p className="section-heading folders-heading">FOLDERS</p>
-          {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)} onContextMenu={(event) => { event.preventDefault(); removeFolder(folder); }}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
+          {folderPaths.length ? <div className="folder-card-grid">{folderPaths.map((folder) => <button className="folder-card" type="button" key={folder} onClick={() => openFolder(folder)} onContextMenu={(event) => { event.preventDefault(); removeFolder(folder); }}><span className="folder-card-art">{folderArtwork[folder] ? <img src={folderArtwork[folder] as string} alt="" loading="lazy" decoding="async" /> : 'DIR'}</span><strong>{folderDisplayName(folder)}</strong><small>{tracks.filter((track) => isTrackInFolder(track.path, folder)).length} TRACKS</small></button>)}</div> : <p className="home-empty">Add a folder containing MP3 files to begin.</p>}
         </section>
       ) : showWrapped ? (
         <section className="wrapped-panel">
@@ -872,7 +886,7 @@ export function App() {
 
       <footer className="player-bar">
         <div className="now-playing">
-          {currentTrack?.artworkUri ? <img className="player-artwork" src={currentTrack.artworkUri} alt="" /> : null}
+          {currentTrack ? <TrackArtwork path={currentTrack.path} artwork={currentTrack.artworkUri} className="player-artwork" /> : null}
           <div>
             <p className="now-playing-title">{currentTrack?.title || 'Nothing selected'}</p>
             {currentTrack?.artist ? <p className="now-playing-artist">{currentTrack.artist}</p> : null}
