@@ -1,3 +1,4 @@
+import { backfillWrappedGroups, inferWrappedFolder } from '../wrapped/backfill';
 import { app } from 'electron';
 import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -129,7 +130,13 @@ export async function loadAppState(): Promise<DesktopAppState> {
       }
       wrappedDatabase.save(legacy.wrapped);
     }
-    cachedState = { ...legacy, wrapped: wrappedDatabase.load() };
+    const stored = wrappedDatabase.load();
+    const enriched = backfillWrappedGroups(stored, legacy.cachedTracks, legacy.selectedFolderPaths);
+    if (JSON.stringify(stored) !== JSON.stringify(enriched)) wrappedDatabase.save(enriched);
+    const playback = legacy.playback && !legacy.playback.collection
+      ? { ...legacy.playback, collection: inferWrappedFolder(legacy.playback.path, legacy.selectedFolderPaths) }
+      : legacy.playback;
+    cachedState = { ...legacy, playback, wrapped: enriched };
     return cachedState;
   })();
   return loading;

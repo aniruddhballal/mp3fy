@@ -1,3 +1,4 @@
+import { backfillWrappedGroups } from '../wrapped/backfill';
 import { TrackArtwork } from './TrackArtwork';
 import { saveThroughBridge } from '../storage/saveBridge';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -181,7 +182,9 @@ export function App() {
       }
       if (generation !== scanGeneration.current) return;
       const merged = nextTracks.map(track => detailsByPath.get(track.path) ?? track);
-      persistState({ cachedTracks: merged.map(withoutArtwork) });
+      const enrichedWrapped = backfillWrappedGroups(appState.current.wrapped, merged, uniqueFolderPaths);
+      setWrappedState(enrichedWrapped);
+      persistState({ cachedTracks: merged.map(withoutArtwork), wrapped: enrichedWrapped });
     })().catch(() => setError('Some track metadata could not be refreshed. Your saved library is still available.'));
   };
 
@@ -640,7 +643,7 @@ export function App() {
     try {
       const selected = await desktop.importWrapped();
       if (!selected) return;
-      const imported = parseWrappedBackup(selected.contents);
+      const imported = backfillWrappedGroups(parseWrappedBackup(selected.contents), tracks, folderPaths);
       const nextWrappedState = mergeWrappedState(wrappedState, imported);
       setWrappedState(nextWrappedState);
       persistState({ wrapped: nextWrappedState });
@@ -766,7 +769,7 @@ export function App() {
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
-          <p className="wrapped-summary">Album and playlist/folder rankings use listening time recorded since this feature was added.</p>
+          <p className="wrapped-summary">Rankings use recorded listening time. Older folder rankings are inferred from song locations; historical playlist sources cannot be inferred.</p>
           <div className="wrapped-grid">
             {([{ title: 'TOP 5 ALBUMS', groups: wrappedViewState.albumTotals }, { title: 'TOP 5 PLAYLISTS / FOLDERS', groups: wrappedViewState.collectionTotals }]).map(({ title, groups }) => <div className="wrapped-card" key={title}>
               <p className="now-playing-label">{title}</p>
