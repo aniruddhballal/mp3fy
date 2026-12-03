@@ -99,6 +99,22 @@ button:disabled {
   gap: 16px;
 }
 
+.search-input {
+  width: min(280px, 35%);
+  border: 1px solid #d3d3cd;
+  border-radius: 999px;
+  background: #f8f8f5;
+  color: #161616;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  padding: 10px 14px;
+}
+
+.search-input:focus {
+  border-color: #77776f;
+}
+
 .playback-toolbar {
   display: flex;
   gap: 8px;

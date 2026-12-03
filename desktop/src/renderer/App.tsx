@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
+import { filterTracks } from '../library/search';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 
 const EMPTY_STATE: DesktopAppState = {
@@ -37,6 +38,7 @@ export function App() {
   const [mode, setMode] = useState<PlaybackMode>('folder');
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [showQueue, setShowQueue] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,6 +56,7 @@ export function App() {
     : tracks;
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
+  const filteredTracks = filterTracks(tracksToRender, searchQuery);
 
   const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
     persistState({ playback: track ? {
@@ -296,6 +299,7 @@ export function App() {
       <section className="library-panel">
         <div className="library-toolbar">
           <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPath || 'Choose a folder containing MP3 files to begin.')}</p>
+          <input className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
               <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
@@ -312,9 +316,10 @@ export function App() {
         {!folderPath && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
         {activePlaylist && !tracksToRender.length && !addingTracks ? <p className="empty-state">This playlist is empty. Use ADD SONGS to fill it.</p> : null}
         {folderPath && !tracksToRender.length && !activePlaylist && !isLoading ? <p className="empty-state">No MP3 files were found in this folder.</p> : null}
-        {tracksToRender.length ? (
+        {tracksToRender.length && !filteredTracks.length ? <p className="empty-state">No tracks match this search.</p> : null}
+        {filteredTracks.length ? (
           <ul className="track-list">
-            {tracksToRender.map((track) => {
+            {filteredTracks.map((track) => {
               const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
               return (
                 <li className="track-entry" key={track.path}>
