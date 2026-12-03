@@ -8,6 +8,7 @@ import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappe
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
+  selectedFolderPaths: [],
   cachedTracks: [],
   playlists: [],
   playback: null,
@@ -40,6 +41,9 @@ function validPlaylist(value: unknown): value is DesktopPlaylist {
 function parseState(value: unknown): DesktopAppState {
   if (!value || typeof value !== 'object') return { ...EMPTY_STATE };
   const state = value as Partial<DesktopAppState>;
+  const selectedFolderPaths = Array.isArray(state.selectedFolderPaths)
+    ? [...new Set(state.selectedFolderPaths.filter((folderPath): folderPath is string => typeof folderPath === 'string' && folderPath.trim().length > 0))]
+    : (typeof state.selectedFolderPath === 'string' ? [state.selectedFolderPath] : []);
   const playback = state.playback;
   const playbackRecord = playback && typeof playback === 'object' ? playback as Partial<DesktopAppState['playback']> : null;
   const wrapped = state.wrapped && typeof state.wrapped === 'object' ? state.wrapped as Partial<DesktopWrappedState> : null;
@@ -49,6 +53,7 @@ function parseState(value: unknown): DesktopAppState {
   const repeatMode: RepeatMode = playbackRecord?.repeatMode === 'one' ? 'one' : 'all';
   return {
     selectedFolderPath: typeof state.selectedFolderPath === 'string' ? state.selectedFolderPath : null,
+    selectedFolderPaths,
     cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack) : [],
     playlists: Array.isArray(state.playlists) ? state.playlists.filter(validPlaylist) : [],
     playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'

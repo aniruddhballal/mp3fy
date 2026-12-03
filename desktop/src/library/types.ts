@@ -33,6 +33,7 @@ export type DesktopPlaybackState = {
 
 export type DesktopAppState = {
   selectedFolderPath: string | null;
+  selectedFolderPaths: string[];
   cachedTracks: DesktopTrack[];
   playlists: DesktopPlaylist[];
   playback: DesktopPlaybackState | null;

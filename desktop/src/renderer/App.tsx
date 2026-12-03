@@ -9,6 +9,7 @@ import type { LyricsResult } from '../lyrics/lyrics';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
+  selectedFolderPaths: [],
   cachedTracks: [],
   playlists: [],
   playback: null,
@@ -33,7 +34,7 @@ export function App() {
   const shuffleHistory = useRef<string[]>([]);
   const wrappedSession = useRef<{ path: string; seconds: number; lastAudioTime: number; countedPlay: boolean } | null>(null);
   const [stateReady, setStateReady] = useState(false);
-  const [folderPath, setFolderPath] = useState('');
+  const [folderPaths, setFolderPaths] = useState<string[]>([]);
   const [tracks, setTracks] = useState<DesktopTrack[]>([]);
   const [playlists, setPlaylists] = useState<DesktopPlaylist[]>([]);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
@@ -94,20 +95,25 @@ export function App() {
     persistPlayback(track, currentTime);
   };
 
-  const applyScan = (result: FolderScanResult) => {
+  const applyScan = (result: FolderScanResult, append = false, explicitFolderPaths?: string[]) => {
     const generation = scanGeneration.current + 1;
     scanGeneration.current = generation;
-    setFolderPath(result.folderPath);
-    setTracks(result.tracks);
+    const nextFolderPaths = explicitFolderPaths ?? (append ? [...folderPaths, result.folderPath] : [result.folderPath]);
+    const uniqueFolderPaths = [...new Set(nextFolderPaths)];
+    const nextTracks = [...new Map((append ? [...tracks, ...result.tracks] : result.tracks).map((track) => [track.path, track])).values()];
+    setFolderPaths(uniqueFolderPaths);
+    setTracks(nextTracks);
     setCurrentTrack(null);
     setIsPlaying(false);
-    persistState({ selectedFolderPath: result.folderPath, cachedTracks: result.tracks.map(withoutArtwork) });
+    persistState({ selectedFolderPath: uniqueFolderPaths[0] ?? null, selectedFolderPaths: uniqueFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
 
     void Promise.all(result.tracks.map((track) => desktop.loadTrackDetails(track.path)))
       .then((detailedTracks) => {
         if (generation !== scanGeneration.current) return;
-        setTracks(detailedTracks);
-        persistState({ cachedTracks: detailedTracks.map(withoutArtwork) });
+        const detailsByPath = new Map(detailedTracks.map((track) => [track.path, track]));
+        const mergedDetails = nextTracks.map((track) => detailsByPath.get(track.path) ?? track);
+        setTracks(mergedDetails);
+        persistState({ cachedTracks: mergedDetails.map(withoutArtwork) });
       })
       .catch(() => undefined);
   };
@@ -117,7 +123,7 @@ export function App() {
     setError('');
     try {
       const result = await desktop.chooseFolder();
-      if (result) applyScan(result);
+      if (result) applyScan(result, true);
     } catch (scanError) {
       setError(scanError instanceof Error ? scanError.message : 'Could not scan that folder.');
     } finally {
@@ -138,7 +144,7 @@ export function App() {
     setIsLoading(true);
     setError('');
     try {
-      applyScan(await desktop.scanFolder(droppedPath));
+      applyScan(await desktop.scanFolder(droppedPath), true);
     } catch (scanError) {
       setError(scanError instanceof Error ? 'Drop a folder containing MP3 files.' : 'Could not scan the dropped folder.');
     } finally {
@@ -286,10 +292,13 @@ export function App() {
       setPlaylists(state.playlists);
       setWrappedState(state.wrapped);
       setStateReady(true);
-      if (state.selectedFolderPath) {
-        setFolderPath(state.selectedFolderPath);
+      const savedFolderPaths = state.selectedFolderPaths.length ? state.selectedFolderPaths : (state.selectedFolderPath ? [state.selectedFolderPath] : []);
+      if (savedFolderPaths.length) {
+        setFolderPaths(savedFolderPaths);
         setTracks(state.cachedTracks);
-        void desktop.scanFolder(state.selectedFolderPath).then(applyScan).catch(() => setError('The saved folder is no longer available.'));
+        void Promise.all(savedFolderPaths.map((folder) => desktop.scanFolder(folder)))
+          .then((results) => applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap((result) => result.tracks) }, false, savedFolderPaths))
+          .catch(() => setError('One or more saved folders are no longer available.'));
         return;
       }
 
@@ -428,7 +437,7 @@ export function App() {
         <div className="header-actions">
           <button type="button" onClick={createPlaylist}>NEW PLAYLIST</button>
           <button type="button" onClick={() => void chooseFolder()} disabled={isLoading}>
-            {isLoading ? 'SCANNING...' : 'CHOOSE FOLDER'}
+            {isLoading ? 'SCANNING...' : 'ADD FOLDER'}
           </button>
         </div>
       </header>
@@ -471,7 +480,7 @@ export function App() {
       ) : (
       <section className="library-panel">
         <div className="library-toolbar">
-          <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPath || 'Choose a folder containing MP3 files to begin.')}</p>
+          <p className="folder-label">{activePlaylist ? `Playlist: ${activePlaylist.name}` : (folderPaths.join(' • ') || 'Choose a folder containing MP3 files to begin.')}</p>
           <input ref={searchInputRef} className="search-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search library" aria-label="Search library" />
           {activePlaylist ? (
             <div className="playlist-actions">
@@ -486,9 +495,9 @@ export function App() {
           <button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE ({queueTracks.length})</button>
         </div>
         {error ? <p className="error-message">{error}</p> : null}
-        {!folderPath && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
+        {!folderPaths.length && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
         {activePlaylist && !tracksToRender.length && !addingTracks ? <p className="empty-state">This playlist is empty. Use ADD SONGS to fill it.</p> : null}
-        {folderPath && !tracksToRender.length && !activePlaylist && !isLoading ? <p className="empty-state">No MP3 files were found in this folder.</p> : null}
+        {folderPaths.length && !tracksToRender.length && !activePlaylist && !isLoading ? <p className="empty-state">No MP3 files were found in the selected folders.</p> : null}
         {tracksToRender.length && !filteredTracks.length ? <p className="empty-state">No tracks match this search.</p> : null}
         {filteredTracks.length ? (
           <ul className="track-list">
