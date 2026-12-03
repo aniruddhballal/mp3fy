@@ -1,3 +1,4 @@
+import { displayDate } from './datePresentation';
 import { backfillWrappedGroups } from '../wrapped/backfill';
 import { TrackArtwork } from './TrackArtwork';
 import { saveThroughBridge } from '../storage/saveBridge';
@@ -785,7 +786,7 @@ export function App() {
             </div>
             <div className="wrapped-card">
               <p className="now-playing-label">BEST DAYS</p>
-              {Object.entries(wrappedViewState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
+              {Object.entries(wrappedViewState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{displayDate(day)}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
             </div>
             <div className="wrapped-card">
               <p className="now-playing-label">TOP 5 ARTISTS</p>
