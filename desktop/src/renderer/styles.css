@@ -625,30 +625,10 @@ button:disabled {
   font-weight: 700;
 }
 
-.queue-current,
-.queue-remove,
-.queue-move {
+.queue-remove {
   color: #77776f;
   font-size: 10px;
   letter-spacing: 0.08em;
-}
-
-.queue-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.queue-move {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  padding: 4px;
-}
-
-.queue-move:disabled {
-  cursor: default;
-  opacity: 0.25;
 }
 
 .queue-remove {
@@ -1071,6 +1051,11 @@ input:focus-visible {
   color: #555555;
 }
 
+.folder-card:hover:not(:disabled) small,
+.playlist-home-row:hover:not(:disabled) small {
+  color: inherit;
+}
+
 .library-toolbar {
   border-bottom: 1px solid #000000;
   padding-bottom: 14px;
@@ -1097,61 +1082,6 @@ input:focus-visible {
   margin: 14px 0 12px;
   flex-wrap: wrap;
   align-items: center;
-}
-
-.list-sort-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-}
-
-.list-sort-controls > label {
-  margin-right: 3px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-}
-
-.list-sort-controls select,
-.playback-order-select {
-  min-height: 36px;
-  border: 1px solid #000000;
-  border-radius: 0;
-  background: #ffffff;
-  color: #000000;
-  font: inherit;
-  font-size: 11px;
-}
-
-.list-sort-controls select {
-  max-width: 200px;
-  padding: 7px 9px;
-}
-
-.playback-order-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-left: 8px;
-}
-
-.playback-order-select select {
-  min-width: 0;
-  max-width: 138px;
-  align-self: stretch;
-  border: 0;
-  border-radius: 0;
-  background: inherit;
-  color: inherit;
-  padding: 6px 4px;
-  font: inherit;
-}
-
-.list-sort-controls select:focus-visible,
-.playback-order-select select:focus-visible {
-  outline: 2px solid #000000;
-  outline-offset: 2px;
 }
 
 .small-button,
@@ -1224,19 +1154,63 @@ input:focus-visible {
 }
 
 .queue-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 28px;
+  gap: 8px;
   border-radius: 0;
   border-bottom: 1px solid #dddddd;
-  padding: 8px 0;
+  padding: 10px 12px;
 }
 
 .queue-row.current {
   background: #eeeeee;
 }
 
-.queue-move,
 .queue-remove {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
   border: 0;
   padding: 3px;
+}
+
+.queue-track-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.queue-row[draggable="true"] {
+  cursor: grab;
+  user-select: none;
+}
+
+.queue-row.dragging {
+  opacity: 0.4;
+}
+
+.queue-row.drop-target {
+  box-shadow: inset 0 2px 0 #000000;
+}
+
+.queue-row.drop-target.drop-after {
+  box-shadow: inset 0 -2px 0 #000000;
+}
+
+.queue-row:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: -2px;
+}
+
+.queue-drag-handle {
+  display: grid;
+  place-items: center;
+  color: #777777;
+}
+
+.queue-row .playing-bars {
+  justify-self: center;
 }
 
 .lyrics-panel {
@@ -1441,16 +1415,25 @@ input:focus-visible {
 }
 
 .sidebar-folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   overflow: hidden;
   border: 0;
   border-bottom: 1px solid #eeeeee;
   background: #ffffff;
   color: #555555;
-  padding: 9px 4px;
+  padding: 10px 9px;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sidebar-folder > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-folder:hover,
@@ -1730,6 +1713,34 @@ input:focus-visible {
   letter-spacing: 0.12em;
 }
 
+.track-columns .column-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+  color: #555555;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+.track-columns .column-sort:hover:not(:disabled),
+.track-columns .column-sort[aria-pressed="true"] {
+  background: transparent;
+  color: #000000;
+}
+
+.track-columns .column-sort[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.track-columns .column-sort:disabled {
+  cursor: not-allowed;
+}
+
 .track-number,
 .track-duration {
   color: #555555;
@@ -1820,13 +1831,11 @@ input:focus-visible {
   }
 }
 
-.queue-move,
 .queue-remove {
   font-size: 18px;
   letter-spacing: 0;
 }
 
-.queue-move .icon-svg,
 .queue-remove .icon-svg {
   display: block;
 }

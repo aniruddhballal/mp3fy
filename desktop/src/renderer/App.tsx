@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
-import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, sortTracks, type ListSort, type ListSortField } from '../library/sort';
+import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
-import { buildQueue, moveQueueItem, nextQueueIndex, PLAYBACK_MODES, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
+import { buildQueue, canMoveQueueItem, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
 import type { LyricsResult } from '../lyrics/lyrics';
 import { Icon } from './Icon';
 import { PlayingBars } from './PlayingBars';
 import { trackDurationLabel } from './trackPresentation';
+import { SortHeader } from './SortHeader';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
@@ -67,6 +68,7 @@ export function App() {
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [showQueue, setShowQueue] = useState(false);
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
+  const [queueDropIndex, setQueueDropIndex] = useState<number | null>(null);
   const [showWrapped, setShowWrapped] = useState(false);
   const [wrappedState, setWrappedState] = useState<DesktopWrappedState>(EMPTY_WRAPPED_STATE);
   const [wrappedPeriod, setWrappedPeriod] = useState<WrappedPeriod>('all');
@@ -99,7 +101,8 @@ export function App() {
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
   const sortKey = addingTracks ? 'library' : activePlaylist ? `playlist:${activePlaylist.id}` : activeFolderPath ? `folder:${activeFolderPath}` : 'library';
-  const listSort = effectiveListSort(listSorts[sortKey] ?? (activePlaylist && !addingTracks ? PLAYLIST_LIST_SORT : DEFAULT_LIST_SORT), tracksToRender);
+  const originalListSort = activePlaylist && !addingTracks ? PLAYLIST_LIST_SORT : DEFAULT_LIST_SORT;
+  const listSort = effectiveListSort(listSorts[sortKey] ?? originalListSort, tracksToRender);
   const trackNumberSortAvailable = canSortByTrackNumber(tracksToRender);
   const filteredTracks = filterTracks(sortTracks(tracksToRender, listSort), searchQuery);
   const wrappedDays = wrappedPeriod === 'all' ? [] : wrappedPeriodDays(wrappedState, wrappedPeriod, localDayKey());
@@ -714,19 +717,6 @@ export function App() {
           ) : null}
         </div>
         <div className="playback-toolbar">
-          <div className="list-sort-controls">
-            <label htmlFor="list-sort-field">SORT</label>
-            <select id="list-sort-field" aria-label="Sort songs by" value={listSort.field} onChange={event => changeListSort({ field: event.target.value as ListSortField, direction: 'asc' })}>
-              {activePlaylist && !addingTracks ? <option value="listed">Playlist order</option> : null}
-              <option value="title">Song title</option>
-              <option value="album">Album title</option>
-              <option value="trackNumber" disabled={!trackNumberSortAvailable}>Track number{trackNumberSortAvailable ? '' : ' (single album)'}</option>
-            </select>
-            <select aria-label="Sort direction" value={listSort.direction} onChange={event => changeListSort({ ...listSort, direction: event.target.value as ListSort['direction'] })}>
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
-            </select>
-          </div>
           <button className="icon-button" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}><Icon name="repeat" /></button>
           <button className="icon-button" type="button" onClick={() => setShowQueue((current) => !current)} aria-label={`Open queue (${queueTracks.length})`} title={`Open queue (${queueTracks.length})`}><Icon name="queue" /></button>
         </div>
@@ -737,13 +727,13 @@ export function App() {
         {tracksToRender.length && !filteredTracks.length ? <p className="empty-state">No tracks match this search.</p> : null}
         {filteredTracks.length ? (
           <>
-          <div className="track-columns" aria-hidden="true">
-            <span className="track-number" title="Album track number">#</span>
-            <span />
-            <span>TRACK / ARTIST</span>
-            <span className="track-album">ALBUM</span>
-            <span className="track-duration">TIME</span>
-            <span />
+          <div className="track-columns">
+            <span className="track-number"><SortHeader field="trackNumber" label="track number" text="#" sort={listSort} disabled={!trackNumberSortAvailable} onSort={() => changeListSort(nextHeaderSort(listSort, 'trackNumber', originalListSort))} /></span>
+            <span aria-hidden="true" />
+            <SortHeader field="title" label="song title" text="TITLE / ARTIST" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'title', originalListSort))} />
+            <span className="track-album"><SortHeader field="album" label="album title" text="ALBUM" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'album', originalListSort))} /></span>
+            <span className="track-duration" aria-hidden="true">TIME</span>
+            <span aria-hidden="true" />
           </div>
           <ul className="track-list">
             {filteredTracks.map((track) => {
@@ -791,15 +781,22 @@ export function App() {
             <ul className="queue-list">
               {queueTracks.map((track, index) => (
                 <li
-                  className={index === queueIndex ? 'queue-row current' : 'queue-row'}
+                  className={`queue-row${index === queueIndex ? ' current' : ''}${index === draggedQueueIndex ? ' dragging' : ''}${index === queueDropIndex ? ` drop-target${draggedQueueIndex !== null && draggedQueueIndex < index ? ' drop-after' : ''}` : ''}`}
                   draggable={index !== queueIndex}
-                  onDragStart={() => setDraggedQueueIndex(index)}
-                  onDragOver={(event) => { if (index !== queueIndex) event.preventDefault(); }}
-                  onDrop={(event) => { event.preventDefault(); if (draggedQueueIndex !== null) reorderQueue(draggedQueueIndex, index); setDraggedQueueIndex(null); }}
+                  tabIndex={index === queueIndex ? -1 : 0}
+                  aria-label={`${index + 1}. ${track.title}${index === queueIndex ? '' : '. Drag to reorder, or use Alt and the arrow keys'}`}
+                  aria-keyshortcuts={index === queueIndex ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+                  aria-current={index === queueIndex ? 'true' : undefined}
+                  onKeyDown={(event) => { if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) { event.preventDefault(); reorderQueue(index, index + (event.key === 'ArrowUp' ? -1 : 1)); } }}
+                  onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', track.path); setDraggedQueueIndex(index); }}
+                  onDragOver={(event) => { if (draggedQueueIndex !== null && canMoveQueueItem(queuePaths.length, queueIndex, draggedQueueIndex, index)) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setQueueDropIndex(index); } }}
+                  onDragEnd={() => { setDraggedQueueIndex(null); setQueueDropIndex(null); }}
+                  onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (draggedQueueIndex !== null) reorderQueue(draggedQueueIndex, index); setDraggedQueueIndex(null); setQueueDropIndex(null); }}
                   key={`${track.path}-${index}`}
                 >
-                  <span>{index + 1}. {track.title}</span>
-                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <span className="queue-actions"><button className="queue-move" type="button" onClick={() => reorderQueue(index, index - 1)} disabled={index - 1 === queueIndex || index === 0} aria-label="Move up" title="Move up"><Icon name="arrow-up" size={16} /></button><button className="queue-move" type="button" onClick={() => reorderQueue(index, index + 1)} disabled={index + 1 === queueIndex || index === queueTracks.length - 1} aria-label="Move down" title="Move down"><Icon name="arrow-down" size={16} /></button><button className="queue-remove" type="button" onClick={() => removeQueueItem(index)} aria-label={`Remove ${track.title} from queue`} title="Remove from queue"><Icon name="close" size={16} /></button></span>}
+                  <span className="queue-drag-handle" aria-hidden="true">{index !== queueIndex ? <Icon name="grip" size={16} /> : null}</span>
+                  <span className="queue-track-title">{index + 1}. {track.title}</span>
+                  {index === queueIndex ? <PlayingBars playing={isPlaying} /> : <button className="queue-remove" type="button" draggable={false} onClick={() => removeQueueItem(index)} aria-label={`Remove ${track.title} from queue`} title="Remove from queue"><Icon name="close" size={16} /></button>}
                 </li>
               ))}
             </ul>
@@ -832,7 +829,6 @@ export function App() {
         <div className="now-playing">
           {currentTrack?.artworkUri ? <img className="player-artwork" src={currentTrack.artworkUri} alt="" /> : null}
           <div>
-            <p className="now-playing-label">NOW PLAYING</p>
             <p className="now-playing-title">{currentTrack?.title || 'Nothing selected'}</p>
             {currentTrack?.artist ? <p className="now-playing-artist">{currentTrack.artist}</p> : null}
           </div>
@@ -868,12 +864,9 @@ export function App() {
           />
         </div>
         <div className="player-bar-actions">
-          <label className="playback-order-select" title="Change the current queue's playback order">
-            <Icon name={mode === 'shuffle' ? 'shuffle' : 'list'} size={16} />
-            <select aria-label="Playback order" value={mode} onChange={event => changePlaybackMode(event.target.value as PlaybackMode)} disabled={!currentTrack}>
-              {PLAYBACK_MODES.map(playbackMode => <option key={playbackMode} value={playbackMode}>{playbackModeLabel(playbackMode)}</option>)}
-            </select>
-          </label>
+          <button className="control-button icon-control playback-order-toggle" type="button" data-playback-order={mode} aria-label={`Playback order: ${playbackModeLabel(mode)}. Switch to ${playbackModeLabel(nextPlaybackMode(mode))}`} title={`${playbackModeLabel(mode)} · Click for ${playbackModeLabel(nextPlaybackMode(mode))}`} onClick={() => changePlaybackMode(nextPlaybackMode(mode))} disabled={!currentTrack}>
+            <Icon name={mode === 'shuffle' ? 'shuffle' : mode === 'artist' ? 'artist' : mode === 'title' ? 'text-sort' : mode === 'folder' ? 'folder' : 'list'} />
+          </button>
           <button className="control-button icon-control" type="button" onClick={toggleRepeatMode} aria-label={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`} title={`Repeat ${repeatMode === 'all' ? 'all' : 'one'}`}><Icon name="repeat" /></button>
           <button className="control-button icon-control" type="button" onClick={() => setShowQueue((current) => !current)} disabled={!currentTrack} aria-label="Open queue" title="Open queue"><Icon name="queue" /></button>
           <button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={!currentTrack || lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button>

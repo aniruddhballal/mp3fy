@@ -1,10 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canSortByTrackNumber, sanitizeListSorts, sortTracks } from '../src/library/sort';
+import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, nextHeaderSort, sanitizeListSorts, sortTracks } from '../src/library/sort';
 import type { DesktopTrack } from '../src/library/types';
 
 const track = (title: string, album: string, trackNumber = ''): DesktopTrack => ({ path: `${title}.mp3`, title, album, artist: 'Artist', trackNumber, artworkUri: null, uri: title });
 const titles = (tracks: DesktopTrack[]) => tracks.map(track => track.title);
+
+test('each header cycles ascending, descending, then back to the original folder order', () => {
+  for (const field of ['title', 'album', 'trackNumber'] as const) {
+    const ascending = nextHeaderSort(DEFAULT_LIST_SORT, field);
+    assert.deepEqual(ascending, { field, direction: 'asc' });
+    const descending = nextHeaderSort(ascending, field);
+    assert.deepEqual(descending, { field, direction: 'desc' });
+    assert.deepEqual(nextHeaderSort(descending, field), DEFAULT_LIST_SORT);
+  }
+  assert.deepEqual(nextHeaderSort({ field: 'title', direction: 'desc' }, 'album'), { field: 'album', direction: 'asc' });
+});
+
+test('the third header click restores a custom playlist without rewriting its manual order', () => {
+  const original = [track('Zulu', 'Album'), track('Alpha', 'Album')];
+  const sort = nextHeaderSort({ field: 'title', direction: 'desc' }, 'title', PLAYLIST_LIST_SORT);
+  assert.deepEqual(titles(sortTracks(original, sort)), ['Zulu', 'Alpha']);
+  assert.deepEqual(titles(sortTracks(original, DEFAULT_LIST_SORT)), ['Alpha', 'Zulu']);
+});
 
 test('sorts titles naturally in both directions without mutating the folder', () => {
   const songs = [track('Song 10', 'Album'), track('Song 2', 'Album'), track('alpha', 'Album')];

@@ -75,9 +75,14 @@ export function previousQueueIndex(currentIndex: number, queueLength: number): n
   return (currentIndex - 1 + queueLength) % queueLength;
 }
 
+export function canMoveQueueItem(length: number, currentIndex: number, from: number, to: number): boolean {
+  return from >= 0 && to >= 0 && from < length && to < length && from !== to
+    && from !== currentIndex && to !== currentIndex
+    && (from < currentIndex) === (to < currentIndex);
+}
+
 export function moveQueueItem(paths: readonly string[], currentIndex: number, from: number, to: number): string[] {
-  if (from < 0 || to < 0 || from >= paths.length || to >= paths.length || from === currentIndex || to === currentIndex) return [...paths];
-  if ((from < currentIndex && to > currentIndex) || (from > currentIndex && to < currentIndex)) return [...paths];
+  if (!canMoveQueueItem(paths.length, currentIndex, from, to)) return [...paths];
   const next = [...paths];
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);

@@ -7,10 +7,13 @@ export type IconName =
   | 'download'
   | 'edit'
   | 'folder'
+  | 'grip'
   | 'home'
   | 'image'
   | 'list'
   | 'music'
+  | 'artist'
+  | 'text-sort'
   | 'next'
   | 'pause'
   | 'play'
@@ -30,6 +33,9 @@ const paths: Record<IconName, string[]> = {
   download: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
   edit: ['M4 20h4L19 9l-4-4L4 16v4Z', 'm13.5 6.5 4 4'],
   folder: ['M3 6h6l2 2h10v11H3V6Z'],
+  grip: ['M8 5h.01', 'M16 5h.01', 'M8 12h.01', 'M16 12h.01', 'M8 19h.01', 'M16 19h.01'],
+  artist: ['M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6', 'M3 20v-2a5 5 0 0 1 10 0v2', 'M17 7h4', 'M17 12h4', 'M17 17h4'],
+  'text-sort': ['M3 19 7 5l4 14', 'M4.5 14h5', 'M17 4v15', 'm14 16 3 3 3-3'],
   home: ['m3 11 9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   image: ['M4 5h16v14H4V5Z', 'm4 16 5-5 4 4 3-3 4 4', 'M9 9h.01'],
   list: ['M5 6h14', 'M5 12h14', 'M5 18h14', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],

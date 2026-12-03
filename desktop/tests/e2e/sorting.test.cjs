@@ -41,6 +41,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     }
     await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [], playback: null, wrapped: { trackTotals: {}, dailySeconds: {}, dailyTrackTotals: {} } }));
     running = await launch(profile);
+    await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     const state = async () => JSON.parse(await readFile(stateFile, 'utf8'));
     await until(async () => (await state()).cachedTracks.filter(track => track.durationSeconds > 0).length === 7, 'tagged library metadata');
     const evaluate = expression => running.evaluate(expression);
@@ -49,9 +50,19 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
       await evaluate(`[...document.querySelectorAll('.sidebar-folder')].find(button=>button.textContent===${JSON.stringify(name)}).click()`);
       await until(() => evaluate(`document.querySelector('.folder-label')?.textContent===${JSON.stringify(name)}`), 'folder navigation');
     };
-    const select = async (label, value) => {
-      await evaluate(`(()=>{const input=document.querySelector('[aria-label="${label}"]');input.value=${JSON.stringify(value)};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-      await until(() => evaluate(`document.querySelector('[aria-label="${label}"]').value===${JSON.stringify(value)}`), label);
+    const header = async field => {
+      const before = await evaluate(`document.querySelector('[data-sort-field="${field}"]').dataset.sortDirection`);
+      await evaluate(`document.querySelector('[data-sort-field="${field}"]').click()`);
+      await until(() => evaluate(`document.querySelector('[data-sort-field="${field}"]').dataset.sortDirection!==${JSON.stringify(before)}`), `header sort ${field}`);
+    };
+    const order = async value => {
+      for (let i = 0; i < 5; i++) {
+        const before = await evaluate(`document.querySelector('.playback-order-toggle').dataset.playbackOrder`);
+        if (before === value) return;
+        await evaluate(`document.querySelector('.playback-order-toggle').click()`);
+        await until(() => evaluate(`document.querySelector('.playback-order-toggle').dataset.playbackOrder!==${JSON.stringify(before)}`), 'playback icon cycle');
+      }
+      assert.equal(await evaluate(`document.querySelector('.playback-order-toggle').dataset.playbackOrder`), value);
     };
     const expectRows = expected => until(async () => JSON.stringify(await rows()) === JSON.stringify(expected), `list order ${expected}`);
     const queueTitles = saved => saved.playback.queuePaths.map(file => path.basename(file, '.mp3'));
@@ -63,62 +74,114 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
       assert.equal((await state()).playback.queueIndex, 0);
     };
 
+    assert.equal(await evaluate(`document.querySelectorAll('select').length`), 0, 'sorting and playback use no dropdowns');
+    assert.equal(await evaluate(`document.querySelector('footer .now-playing-label')`), null);
+    const sidebar = await evaluate(`(()=>{const folder=getComputedStyle(document.querySelector('.sidebar-folder'));const nav=getComputedStyle(document.querySelector('.nav-item'));return {folder:folder.padding,nav:nav.padding,layout:folder.display}})()`);
+    assert.equal(sidebar.folder, sidebar.nav);
+    assert.equal(sidebar.layout, 'flex');
+    await running.call('DOM.enable');
+    await running.call('CSS.enable');
+    const documentNode = await running.call('DOM.getDocument');
+    const card = await running.call('DOM.querySelector', { nodeId: documentNode.result.root.nodeId, selector: '.folder-card' });
+    await running.call('CSS.forcePseudoState', { nodeId: card.result.nodeId, forcedPseudoClasses: ['hover'] });
+    await until(() => evaluate(`getComputedStyle(document.querySelector('.folder-card')).color==='rgb(255, 255, 255)'`), 'folder hover transition');
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.folder-card small')).color`), 'rgb(255, 255, 255)');
+    await running.call('CSS.forcePseudoState', { nodeId: card.result.nodeId, forcedPseudoClasses: [] });
+
     await openFolder('Single album');
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
-    assert.equal(await evaluate(`document.querySelector('[value="trackNumber"]').disabled`), false);
-    await select('Sort direction', 'desc');
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), false);
+    await header('title');
+    await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
+    await header('title');
     await expectRows(['Gamma', 'Delta', 'Beta', 'Alpha']);
+    await header('title');
+    await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="title"]').dataset.sortDirection`), 'none');
+    await header('title');
+    await header('title');
     await evaluate(`document.querySelector('audio').muted=true;[...document.querySelectorAll('.track-row')].find(row=>row.querySelector('.track-copy > span').textContent==='Beta').click()`);
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
     await until(() => evaluate(`!document.querySelector('audio').paused`), 'selected song playback');
     await evaluate(`document.querySelector('audio').currentTime=2`);
     await evaluate(`document.querySelector('.player-bar-actions [aria-label="Open queue"]').click()`);
     await until(() => evaluate(`document.querySelectorAll('.queue-row').length===4`), 'visible queue');
-    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.queue-row > span:first-child')].map(span=>span.textContent)`), ['1. Beta', '2. Alpha', '3. Gamma', '4. Delta']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.queue-track-title')].map(span=>span.textContent)`), ['1. Beta', '2. Alpha', '3. Gamma', '4. Delta']);
+    assert.equal(await evaluate(`document.querySelectorAll('.queue-move,.queue-current').length`), 0);
+    assert.equal(await evaluate(`document.querySelector('.queue-row.current .playing-bars').getAttribute('aria-label')`), 'Playing');
+    const queueInsets = await evaluate(`(()=>{const row=document.querySelector('.queue-row.current'),bars=row.querySelector('.playing-bars');const style=getComputedStyle(row);return {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),gap:row.getBoundingClientRect().right-bars.getBoundingClientRect().right}})()`);
+    assert.ok(queueInsets.left >= 8 && queueInsets.right >= 8 && queueInsets.gap >= 8);
+    const drag = async (from, to) => {
+      await evaluate(`window.__dragData=new DataTransfer();document.querySelectorAll('.queue-row')[${from}].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:window.__dragData}))`);
+      await until(() => evaluate(`document.querySelectorAll('.queue-row')[${from}].classList.contains('dragging')`), 'queue drag start');
+      await evaluate(`document.querySelectorAll('.queue-row')[${to}].dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:window.__dragData}))`);
+      await until(() => evaluate(`document.querySelectorAll('.queue-row')[${to}].classList.contains('drop-target')`), 'queue drop target');
+      await evaluate(`document.querySelectorAll('.queue-row')[${to}].dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:window.__dragData}))`);
+      await until(() => evaluate(`!document.querySelector('.queue-row.dragging,.queue-row.drop-target')`), 'queue drop completion');
+    };
+    await drag(3, 1);
+    await expectQueue(['Beta', 'Delta', 'Alpha', 'Gamma']);
+    await drag(1, 3);
+    await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
 
     await openFolder('Mixed albums');
-    assert.equal(await evaluate(`document.querySelector('[value="trackNumber"]').disabled`), true);
-    await select('Sort songs by', 'album');
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), true);
+    await header('album');
     await expectRows(['Foreign B', 'Foreign A', 'Foreign Missing']);
-    await select('Sort direction', 'desc');
+    await header('album');
     await expectRows(['Foreign A', 'Foreign B', 'Foreign Missing']);
-    await select('Playback order', 'artist');
+    await header('album');
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="album"]').dataset.sortDirection`), 'none');
+    await header('album');
+    await header('album');
+    await order('artist');
     await expectQueue(['Beta', 'Delta', 'Alpha', 'Gamma'], 'artist');
     assert.equal(await evaluate(`document.querySelector('audio').paused`), false);
     assert.ok(await evaluate(`document.querySelector('audio').currentTime`) >= 2);
-    await select('Playback order', 'shuffle');
+    await order('shuffle');
     await until(async () => (await state()).playback.mode === 'shuffle', 'shuffle persistence');
     const shuffled = (await state()).playback;
     assert.equal(shuffled.queuePaths[0], path.join(albumFolder, 'Beta.mp3'));
     assert.deepEqual([...shuffled.queuePaths].sort(), songs.map(song => path.join(albumFolder, `${song.title}.mp3`)).sort());
-    await select('Playback order', 'listed');
+    await order('listed');
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
 
     await openFolder('Single album');
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Sort direction"]').value`), 'desc');
-    await select('Sort songs by', 'trackNumber');
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="title"]').dataset.sortDirection`), 'desc');
+    await header('trackNumber');
     await expectRows(['Gamma', 'Beta', 'Delta', 'Alpha']);
-    await select('Sort direction', 'desc');
+    await header('trackNumber');
     await expectRows(['Alpha', 'Delta', 'Beta', 'Gamma']);
+    await header('trackNumber');
+    await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
+    await header('trackNumber');
+    await header('trackNumber');
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
-    await select('Playback order', 'artist');
+    await order('artist');
     await expectQueue(['Beta', 'Delta', 'Alpha', 'Gamma'], 'artist');
     await running.closeWindow();
 
     running = await launch(profile);
+    await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     await until(() => evaluate(`document.querySelector('.now-playing-title')?.textContent==='Beta'`), 'restored queue current song');
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Playback order"]').value`), 'artist');
+    assert.equal(await evaluate(`document.querySelector('.playback-order-toggle').dataset.playbackOrder`), 'artist');
+    assert.ok((await evaluate(`document.querySelector('.playback-order-toggle').title`)).startsWith('Artist'));
+    assert.equal(await evaluate(`document.querySelector('.playback-order-toggle').innerText`), '');
     assert.equal(await evaluate(`document.querySelector('audio').paused`), true);
     await openFolder('Single album');
-    await until(() => evaluate(`document.querySelector('[aria-label="Sort songs by"]')?.value==='trackNumber'`), 'saved single-album sort');
+    await until(() => evaluate(`document.querySelector('[data-sort-field="trackNumber"]')?.dataset.sortDirection==='desc'`), 'saved single-album sort');
     await expectRows(['Alpha', 'Delta', 'Beta', 'Gamma']);
     await openFolder('Mixed albums');
     await expectRows(['Foreign A', 'Foreign B', 'Foreign Missing']);
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Sort songs by"]').value`), 'album');
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Sort direction"]').value`), 'desc');
-    await select('Playback order', 'listed');
+    assert.equal(await evaluate(`document.querySelector('[data-sort-field="album"]').dataset.sortDirection`), 'desc');
+    await order('listed');
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
     assert.equal(await evaluate(`document.querySelector('audio').paused`), true);
+    await evaluate(`document.querySelector('.player-bar-actions [aria-label="Open queue"]').click()`);
+    await until(() => evaluate(`Boolean(document.querySelector('.queue-row.current .playing-bars'))`), 'paused queue indicator');
+    assert.equal(await evaluate(`document.querySelector('.queue-row.current .playing-bars').getAttribute('aria-label')`), 'Paused');
+    await evaluate(`document.querySelector('[aria-label="Remove Alpha from queue"]').click()`);
+    await expectQueue(['Beta', 'Gamma', 'Delta']);
   } finally {
     await running?.stop();
     await rm(profile, { recursive: true, force: true });

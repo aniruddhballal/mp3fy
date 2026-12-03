@@ -1,12 +1,17 @@
 import type { DesktopTrack } from './types';
 
-export type ListSortField = 'title' | 'album' | 'trackNumber' | 'listed';
+export type ListSortField = 'title' | 'album' | 'trackNumber' | 'listed' | 'original';
 export type ListSort = { field: ListSortField; direction: 'asc' | 'desc' };
-export const DEFAULT_LIST_SORT: ListSort = { field: 'title', direction: 'asc' };
+export const DEFAULT_LIST_SORT: ListSort = { field: 'original', direction: 'asc' };
 export const PLAYLIST_LIST_SORT: ListSort = { field: 'listed', direction: 'asc' };
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 export const compareTrackText = (a: string, b: string) => collator.compare(a, b);
+
+export function nextHeaderSort(current: ListSort, field: 'title' | 'album' | 'trackNumber', original = DEFAULT_LIST_SORT): ListSort {
+  if (current.field !== field) return { field, direction: 'asc' };
+  return current.direction === 'asc' ? { field, direction: 'desc' } : original;
+}
 
 export function canSortByTrackNumber(tracks: readonly DesktopTrack[]): boolean {
   if (!tracks.length) return false;
@@ -20,7 +25,7 @@ export function effectiveListSort(sort: ListSort, tracks: readonly DesktopTrack[
 
 export function sortTracks(tracks: readonly DesktopTrack[], requested: ListSort): DesktopTrack[] {
   const sort = effectiveListSort(requested, tracks);
-  const field = sort.field;
+  const field = sort.field === 'original' ? 'title' : sort.field;
   if (field === 'listed') return sort.direction === 'asc' ? [...tracks] : [...tracks].reverse();
   const numberFor = (track: DesktopTrack) => {
     const raw = track.trackNumber.trim();
@@ -47,7 +52,7 @@ export function sanitizeListSorts(value: unknown): Record<string, ListSort> {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => {
     if (!entry || typeof entry !== 'object') return false;
     const sort = entry as Partial<ListSort>;
-    return ['title', 'album', 'trackNumber', 'listed'].includes(sort.field ?? '')
+    return ['title', 'album', 'trackNumber', 'listed', 'original'].includes(sort.field ?? '')
       && (sort.direction === 'asc' || sort.direction === 'desc');
   }).map(([key, entry]) => {
     const sort = entry as ListSort;

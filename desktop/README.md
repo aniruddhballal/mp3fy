@@ -15,9 +15,11 @@ npm start
 
 The root Android development server is available with `npm run start:mobile`.
 
-Folder lists default to song-title ascending order. Use **Sort** to order by song title or album title in either direction. Album track-number sorting becomes available only when every song in the folder has the same nonempty album tag; track numbers sort numerically. Sort choices are remembered per folder. Custom playlists retain their manual order by default and can also be sorted for viewing without rewriting the playlist.
+Folder lists default to song-title ascending order. Click the **Title** or **Album** column heading to cycle ascending, descending, and original order; an arrow shows the active sort direction. The **#** heading offers the same cycle only when every song in the folder has the same nonempty album tag. Track numbers sort numerically. Sort choices are remembered per folder. Custom playlists return to their manual order on the third click without rewriting the playlist.
 
-Selecting a song builds its queue from the displayed list (including the current search filter), with that song first, followed by the songs below it, then those above it. In the player, **Playback order** can override this with title, artist, filename, or shuffle ordering. **As listed** restores the source order captured when playback started. These controls change the current queue without interrupting the song or borrowing tracks from another folder you browse. Sorting a view alone leaves an existing queue unchanged until you select a song from that view.
+Selecting a song builds its queue from the displayed list (including the current search filter), with that song first, followed by the songs below it, then those above it. The player's **Playback order** icon cycles through as-listed, filename, title, artist, and shuffle ordering; its hover tooltip names the current and next modes. **As listed** restores the source order captured when playback started. These controls change the current queue without interrupting the song or borrowing tracks from another folder you browse. Sorting a view alone leaves an existing queue unchanged until you select a song from that view.
+
+Drag queue rows using their grip to reorder them; crosses remove individual queued songs. The current song stays pinned and shows the same playing/paused bars as the song list. Keyboard users can focus a movable queue row and use Alt+Up/Down to move it within the same side of the current song.
 
 The desktop app includes local MP3 folders, metadata/artwork, playback and editable queues, playlists, search, synced lyrics, Wrapped history, and backup import/export. Desktop state is stored in Electron's per-user app data directory; music files are read only.
 
