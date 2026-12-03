@@ -1,7 +1,7 @@
 {
   "name": "mp3fy-desktop",
   "productName": "mp3fy",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Desktop companion for the mp3fy local music player",
   "author": "mp3fy",
   "private": true,
@@ -10,8 +10,12 @@
     "start": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
+    "make:ubuntu": "electron-forge make --platform=linux --arch=x64",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "music-metadata": "^13.0.5",

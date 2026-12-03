@@ -4,6 +4,7 @@ import { MakerDMG } from '@electron-forge/maker-dmg';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
+import path from 'node:path';
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -13,7 +14,19 @@ const config: ForgeConfig = {
     new MakerSquirrel({
       name: 'mp3fy',
     }, ['win32']),
-    new MakerDeb({}, ['linux']),
+    new MakerDeb({
+      options: {
+        name: 'mp3fy-desktop',
+        bin: 'mp3fy',
+        productName: 'mp3fy',
+        genericName: 'Music Player',
+        description: 'Local MP3 music player with playlists, synced lyrics, and Wrapped listening history.',
+        maintainer: 'mp3fy',
+        categories: ['AudioVideo', 'Audio'],
+        section: 'sound',
+        icon: path.resolve(__dirname, '../assets/icon.png'),
+      },
+    }, ['linux']),
     new MakerDMG({}, ['darwin']),
     new MakerZIP({}, ['darwin', 'linux']),
   ],
