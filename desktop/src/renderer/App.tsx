@@ -1,3 +1,5 @@
+import type { BackupStatus } from '../storage/wrappedBackup';
+import { displayTimestamp } from './datePresentation';
 import { importWrappedHistory } from '../wrapped/importHistory';
 import { WrappedDashboard } from './WrappedDashboard';
 import { backfillWrappedGroups } from '../wrapped/backfill';
@@ -82,6 +84,8 @@ export function App() {
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
+  const [backupRevision, setBackupRevision] = useState(0);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
   const [isDragActive, setIsDragActive] = useState(false);
@@ -509,7 +513,14 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    void desktop.getState().then((state) => {
+    void (async () => {
+      const status = await desktop.getBackupStatus?.() ?? { folder: null, lastSavedAt: null, error: 'Restart mp3fy to finish setting up backups.' };
+      if (cancelled) return null;
+      setBackupStatus(status);
+      if (!status.folder) { setStateReady(true); return null; }
+      return desktop.getState();
+    })().then((state) => {
+      if (!state) return;
       if (cancelled) return;
       appState.current = state;
       playbackCollection.current = state.playback?.collection ?? null;
@@ -540,7 +551,7 @@ export function App() {
       }
     }).catch(() => { if (!cancelled) { setError('Could not load saved library or Wrapped history. Your saved files have been preserved.'); setStateReady(true); } });
     return () => { cancelled = true; };
-  }, []);
+  }, [backupRevision]);
 
   useEffect(() => {
     // Refresh artwork/tags without replacing the audio source or its position.
@@ -623,6 +634,21 @@ export function App() {
     savePlayback(currentTrack, audio.currentTime);
   };
 
+  useEffect(() => desktop.onBackupStatus?.(setBackupStatus), [desktop]);
+  const chooseBackupFolder = async () => {
+    setBackupBusy(true);
+    setBackupMessage('');
+    try {
+      const status = await desktop.chooseBackupFolder?.();
+      if (!status) return;
+      const wasConfigured = Boolean(backupStatus?.folder);
+      setBackupStatus(status);
+      if (!wasConfigured) setBackupRevision(value => value + 1);
+    } catch (error) {
+      setBackupMessage(error instanceof Error ? error.message : 'Could not use that backup folder.');
+    } finally { setBackupBusy(false); }
+  };
+
   const exportWrapped = async () => {
     setBackupBusy(true);
     setBackupMessage('');
@@ -703,6 +729,16 @@ export function App() {
               );
             }), [showHome, showWrapped, filteredTracks, activePlaylist, addingTracks, currentTrack?.path, isPlaying, trackNumberSortAvailable, playCounts, playTrack, updatePlaylistTracks, moveTrackInPlaylist]);
 
+  if (!backupStatus?.folder) return <main className="backup-setup">
+    <div className="backup-setup-brand">mp3fy <span>DESKTOP</span></div>
+    <section><p className="eyebrow">BEFORE YOUR FIRST PLAY</p><h1>Keep your listening.<br />Even beyond this app.</h1>
+      <p>Choose a permanent folder for your Wrapped backup before adding music or creating playlists.</p>
+      <p>mp3fy will keep the same <strong>mp3fy-wrapped.json</strong> file up to date. Save whenever you like; changes are also backed up automatically.</p>
+      <button className="control-button primary" type="button" disabled={!backupStatus || backupBusy || !desktop.chooseBackupFolder} onClick={() => void chooseBackupFolder()}>{backupBusy ? 'Saving your backup…' : !backupStatus ? 'Loading…' : 'Choose backup folder'}</button>
+      {backupMessage || backupStatus?.error || error ? <p className="error-message" role="alert">{backupMessage || backupStatus?.error || error}</p> : null}
+    </section>
+  </main>;
+
   return (
     <main
       className={isDragActive ? 'app-shell drag-active' : 'app-shell'}
@@ -711,6 +747,7 @@ export function App() {
       onDragLeave={(event) => { if (event.currentTarget === event.target) setIsDragActive(false); }}
       onDrop={(event) => { void handleDrop(event); }}
     >
+      {backupStatus.error ? <p className="backup-failure" role="alert">{backupStatus.error}</p> : null}
       {isDragActive ? <div className="drop-overlay">DROP MUSIC FOLDER TO OPEN</div> : null}
       <aside className="desktop-sidebar">
         <div className="sidebar-brand"><span className="sidebar-mark">mp3fy</span><span className="sidebar-edition">DESKTOP</span></div>
@@ -762,8 +799,9 @@ export function App() {
           <p className="eyebrow">MP3FY WRAPPED</p>
           <h2 className="wrapped-page-title">Your music, in numbers.</h2>
           <div className="wrapped-period-tabs">{(['all', 'day', 'week', 'month', 'year'] as WrappedPeriod[]).map((period) => <button className={wrappedPeriod === period ? 'wrapped-period active' : 'wrapped-period'} type="button" key={period} onClick={() => setWrappedPeriod(period)}>{period === 'all' ? 'ALL TIME' : period === 'day' ? 'TODAY' : `THIS ${period.toUpperCase()}`}</button>)}</div>
+          <div className="wrapped-backup-location"><strong>YOUR LISTENING HISTORY</strong><span title={backupStatus.folder}>{backupStatus.folder}</span><span>{backupStatus.lastSavedAt ? `Last saved ${displayTimestamp(backupStatus.lastSavedAt)}` : 'Your backup is ready'}</span><button type="button" className="control-button" onClick={() => void chooseBackupFolder()} disabled={backupBusy}>Change folder</button></div>
           <div className="wrapped-actions">
-            <button className="icon-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy} aria-label="Export Wrapped backup" title="Export Wrapped backup"><Icon name="download" /></button>
+            <button className="icon-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy} aria-label="Save Wrapped backup" title="Save Wrapped backup"><Icon name="download" /><span>SAVE BACKUP</span></button>
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>

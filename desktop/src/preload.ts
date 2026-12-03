@@ -15,6 +15,13 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,
   saveState: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
   saveStatePatch: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state-patch', state) as Promise<void>,
+  getBackupStatus: () => ipcRenderer.invoke('wrapped:backup-status'),
+  chooseBackupFolder: () => ipcRenderer.invoke('wrapped:choose-backup-folder'),
+  onBackupStatus: (callback: (status: import('./storage/wrappedBackup').BackupStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: import('./storage/wrappedBackup').BackupStatus) => callback(status);
+    ipcRenderer.on('wrapped:backup-status', listener);
+    return () => ipcRenderer.removeListener('wrapped:backup-status', listener);
+  },
   exportWrapped: (contents: string) => ipcRenderer.invoke('wrapped:export', contents) as Promise<string | null>,
   importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
   getPathForFile: (file: File) => webUtils.getPathForFile(file),

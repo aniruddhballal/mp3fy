@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { readFile, readdir } = require('node:fs/promises');
+const { readFile, readdir, mkdir, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 
 const desktopRoot = path.resolve(__dirname, '../..');
@@ -17,7 +17,12 @@ async function until(check, description, timeout = 15000) {
   throw new Error(`Timed out: ${description}`);
 }
 
-async function launch(profile, extraFlags = []) {
+async function launch(profile, extraFlags = [], { setupBackup = true } = {}) {
+  if (setupBackup && !require('node:fs').existsSync(path.join(profile, 'mp3fy-backup-settings.json'))) {
+    const folder = path.join(profile, 'External backup');
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(profile, 'mp3fy-backup-settings.json'), JSON.stringify({ folder, lastSavedAt: null }));
+  }
   const flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0', ...extraFlags];
   const packagedApp = process.env.MP3FY_TEST_APP;
   const environment = { ...process.env };
@@ -92,7 +97,7 @@ async function launch(profile, extraFlags = []) {
       ws.close();
       await waitForSubprocesses();
     };
-    return { evaluate, call, stop, closeWindow, child };
+    return { evaluate, call, stop, closeWindow, child, getLogs: () => logs };
   } catch (error) {
     await stop();
     throw error;

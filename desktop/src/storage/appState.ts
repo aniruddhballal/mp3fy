@@ -22,6 +22,8 @@ const EMPTY_STATE: DesktopAppState = {
   wrapped: EMPTY_WRAPPED_STATE,
 };
 
+let historyChanged: (() => void) | undefined;
+export const onWrappedHistoryChanged = (listener: () => void) => { historyChanged = listener; };
 let wrappedDatabase: WrappedDatabase;
 let lastJsonState: string | undefined;
 let cachedState: DesktopAppState | null = null;
@@ -154,6 +156,7 @@ export async function saveAppState(value: unknown): Promise<void> {
   const patch = Object.fromEntries(Object.entries(normalized).filter(([key]) => Object.hasOwn(value, key))) as Partial<DesktopAppState>;
   cachedState = { ...cachedState!, ...patch };
   writer.stage(cachedState);
+  if (patch.wrapped) historyChanged?.();
   // Library edits, seeks, pauses and playback changes remain immediately durable.
   // Repeated listening-time updates share the next write instead of rewriting
   // the whole library for every browser timeupdate event.

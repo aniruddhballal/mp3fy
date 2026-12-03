@@ -1,21 +1,25 @@
+import { WrappedBackupService } from './storage/wrappedBackup';
+import { importWrappedHistory } from './wrapped/importHistory';
 import { existsSync } from 'node:fs';
 import { useSoftwareRendering } from './graphicsPolicy';
 import { thumbnail } from './library/thumbnail';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'electron';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails, loadTrackArtwork } from './library/metadata';
 import { scanFolder, scanSubfolders } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
-import { flushAppState, loadAppState, saveAppState } from './storage/appState';
+import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged } from './storage/appState';
 
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
 const ownsProfile = app.requestSingleInstanceLock();
 if (!ownsProfile) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
+let allowQuit = false;
+let quitting = false;
 app.on('second-instance', () => {
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -30,6 +34,19 @@ protocol.registerSchemesAsPrivileged([{
   scheme: 'mp3fy-media',
   privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
 }]);
+
+let backupService: WrappedBackupService;
+function backups() {
+  return backupService ??= new WrappedBackupService(path.join(app.getPath('userData'), 'mp3fy-backup-settings.json'), async () => (await loadAppState()).wrapped, async contents => {
+    const state = await loadAppState();
+    if (Object.keys(state.wrapped.trackTotals).length || Object.keys(state.wrapped.dailySeconds).length) return;
+    const imported = importWrappedHistory(state.wrapped, contents, state.cachedTracks, state.selectedFolderPaths);
+    await saveAppState({ wrapped: imported.state });
+  }, status => mainWindow?.webContents.send('wrapped:backup-status', status));
+}
+async function requireBackupFolder() {
+  if (!(await backups().getStatus()).folder) throw new Error('Choose a Wrapped backup folder before using your library.');
+}
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -51,11 +68,16 @@ const createWindow = () => {
   let allowClose = false;
   let closing = false;
   window.on('close', event => {
-    if (allowClose) return;
+    if (allowClose || allowQuit) return;
     event.preventDefault();
     if (closing) return;
     closing = true;
-    void flushAppState().then(() => {
+    void flushAppState().then(async () => {
+      try { await backups().flush(); }
+      catch (error) {
+        const { response } = await dialog.showMessageBox(window, { type: 'warning', message: 'Your external backup could not be updated.', detail: 'Your listening history is saved on this computer. Keep mp3fy open to choose another backup folder, or close without updating the external file.', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 });
+        if (response === 0) { closing = false; return; }
+      }
       allowClose = true;
       window.close();
     }).catch(error => {
@@ -76,6 +98,7 @@ const createWindow = () => {
 };
 
 ipcMain.handle('library:choose-folder', async () => {
+  await requireBackupFolder();
   const result = await dialog.showOpenDialog({
     properties: ['openDirectory'],
     title: 'Choose a music folder',
@@ -87,32 +110,38 @@ ipcMain.handle('library:choose-folder', async () => {
 });
 
 ipcMain.handle('library:choose-parent-folder', async () => {
+  await requireBackupFolder();
   const result = await dialog.showOpenDialog({ properties: ['openDirectory'], title: 'Choose a parent folder to add its music subfolders' });
   if (result.canceled || !result.filePaths[0]) return null;
   return scanSubfolders(result.filePaths[0]);
 });
 
 ipcMain.handle('library:scan-folder', async (_event, folderPath: unknown) => {
+  await requireBackupFolder();
   if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
   return { folderPath, tracks: await scanFolder(folderPath) };
 });
 
 ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) => {
+  await requireBackupFolder();
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
   return loadTrackDetails(filePath);
 });
 
 ipcMain.handle('library:load-track-artwork', async (_event, filePath: unknown) => {
+  await requireBackupFolder();
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A track path is required.');
   return loadTrackArtwork(filePath, thumbnail);
 });
 
 ipcMain.handle('library:load-folder-artwork', async (_event, folderPath: unknown) => {
+  await requireBackupFolder();
   if (typeof folderPath !== 'string' || !folderPath.trim()) throw new Error('A folder path is required.');
   return loadFolderArtwork(folderPath, thumbnail);
 });
 
 ipcMain.handle('library:choose-image', async () => {
+  await requireBackupFolder();
   const result = await dialog.showOpenDialog({
     title: 'Choose playlist artwork',
     properties: ['openFile'],
@@ -126,19 +155,20 @@ ipcMain.handle('library:choose-image', async () => {
 });
 
 ipcMain.handle('app:get-state', () => loadAppState());
-ipcMain.handle('app:save-state-patch', async (_event, state: unknown) => saveAppState(state));
-ipcMain.handle('app:save-state', async (_event, state: unknown) => saveAppState(state));
+ipcMain.handle('app:save-state-patch', async (_event, state: unknown) => { await requireBackupFolder(); await saveAppState(state); });
+ipcMain.handle('app:save-state', async (_event, state: unknown) => { await requireBackupFolder(); await saveAppState(state); });
 
-ipcMain.handle('wrapped:export', async (_event, contents: unknown) => {
-  if (typeof contents !== 'string') throw new Error('Wrapped backup contents are invalid.');
-  const result = await dialog.showSaveDialog({
-    title: 'Export mp3fy Wrapped backup',
-    defaultPath: path.join(app.getPath('documents'), 'mp3fy-wrapped.json'),
-    filters: [{ name: 'JSON backup', extensions: ['json'] }],
-  });
-  if (result.canceled || !result.filePath) return null;
-  await writeFile(result.filePath, contents, 'utf8');
-  return result.filePath;
+ipcMain.handle('wrapped:backup-status', () => backups().getStatus());
+ipcMain.handle('wrapped:choose-backup-folder', async () => {
+  const result = await dialog.showOpenDialog({ title: 'Choose your permanent Wrapped backup folder', properties: ['openDirectory', 'createDirectory'] });
+  if (result.canceled || !result.filePaths[0]) return null;
+  await flushAppState();
+  return backups().configure(result.filePaths[0]);
+});
+ipcMain.handle('wrapped:export', async () => {
+  await requireBackupFolder();
+  await flushAppState();
+  return backups().save();
 });
 
 ipcMain.handle('wrapped:import', async () => {
@@ -160,6 +190,7 @@ ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
 
 app.whenReady().then(() => {
   if (!ownsProfile) return;
+  onWrappedHistoryChanged(() => backups().schedule());
   protocol.handle('mp3fy-media', async (request) => {
     return serveMedia(request);
   });
@@ -170,6 +201,21 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('before-quit', event => {
+  if (!ownsProfile || allowQuit) return;
+  event.preventDefault();
+  if (quitting) return;
+  quitting = true;
+  void flushAppState().then(() => backups().flush()).then(() => {
+    allowQuit = true;
+    app.quit();
+  }).catch(async error => {
+    quitting = false;
+    const { response } = await dialog.showMessageBox({ type: 'warning', message: 'The final backup could not be saved.', detail: String(error), buttons: ['Keep open', 'Quit anyway'], defaultId: 0, cancelId: 0 });
+    if (response === 1) { allowQuit = true; app.quit(); }
   });
 });
 

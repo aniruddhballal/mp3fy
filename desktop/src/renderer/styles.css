@@ -2000,3 +2000,17 @@ input:focus-visible {
 .wrapped-ranking-empty { color: #555; font-size: 13px; line-height: 1.6; padding: 20px 0; }
 @media (max-width: 1050px) { .wrapped-hero-content { grid-template-columns: 1fr; gap: 28px; } .wrapped-hero-artist { border-left: 0; border-top: 1px solid #555; padding: 22px 0 0; } .wrapped-ranking-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .wrapped-ranks li { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; } .wrapped-rank-metric { grid-column: 2; text-align: left; } .wrapped-hero-top { align-items: start; flex-direction: column; gap: 8px; } }
+
+.backup-setup { min-height: 100vh; background: #fff; color: #000; padding: clamp(24px, 6vw, 80px); }
+.backup-setup-brand { font-size: 30px; font-weight: 800; letter-spacing: -1px; border-bottom: 1px solid #000; padding-bottom: 20px; }
+.backup-setup-brand span { font-size: 10px; letter-spacing: 2px; margin-left: 20px; }
+.backup-setup section { max-width: 640px; padding-top: 64px; }
+.backup-setup h1 { font-size: clamp(32px, 5vw, 58px); line-height: 1.08; letter-spacing: -2px; margin: 18px 0 28px; }
+.backup-setup p { font-size: 14px; line-height: 1.8; }
+.backup-setup .control-button { width: auto; padding: 14px 22px; margin-top: 24px; }
+.wrapped-backup-location { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 22px; font-size: 11px; }
+.wrapped-backup-location > strong { font-size: 10px; letter-spacing: 1px; }
+.wrapped-backup-location > span { color: #555; overflow-wrap: anywhere; }
+.wrapped-backup-location > button { width: auto; padding: 8px 12px; }
+.wrapped-actions [aria-label="Save Wrapped backup"] { width: auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 10px; font-weight: 700; }
+.backup-failure { position: fixed; z-index: 20; bottom: 110px; left: 240px; right: 20px; background: #fff; border: 2px solid #000; padding: 16px; font-size: 12px; }

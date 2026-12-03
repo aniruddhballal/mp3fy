@@ -46,6 +46,8 @@ Launch **mp3fy** from the application menu or run `mp3fy-desktop`. The installed
 
 Android v1 Wrapped imports preserve all-time, daily, weekly, monthly, and yearly data that the backup contains. Songs are matched conservatively to local files; ambiguous identities remain separate. Original Android snapshots are retained in SQLite and desktop exports, duplicate snapshots are ignored, and later cumulative exports from the same phone add only previously unseen counters. Unknown backup versions are rejected before saving. Older dates with only aggregate totals remain usable without inventing per-song daily records.
 
+On first launch, selecting a permanent Wrapped backup folder is required before using the library. Save updates `mp3fy-wrapped.json` in that same folder without another file dialog; listening changes are also saved automatically after 60 seconds and on normal exit. The backup location and last saved time are shown in Wrapped. A fresh installation can restore an existing valid backup when selecting its folder. An existing file is preserved as a `.previous.json` copy before first replacement, and failed writes leave the previous backup intact.
+
 Startup displays the cached library while metadata refreshes in batches. Artwork loads for visible tracks as 384-pixel thumbnails. On Linux with the NVIDIA driver loaded, the app uses software rendering to avoid the reproduced ANGLE/OpenGL GPU watchdog crashes. Launching the same profile again focuses the existing window.
 
 For other Linux architectures, build on the target architecture with `npm run make -- --platform=linux --arch=arm64`, for example. Only the x86-64 Ubuntu build is validated for this release.

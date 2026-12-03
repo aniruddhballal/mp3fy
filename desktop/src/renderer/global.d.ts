@@ -16,6 +16,9 @@ declare global {
       getState: () => Promise<DesktopAppState>;
       saveState: (state: Partial<DesktopAppState>) => Promise<void>;
       saveStatePatch?: (state: Partial<DesktopAppState>) => Promise<void>;
+      getBackupStatus?: () => Promise<import('../storage/wrappedBackup').BackupStatus>;
+      chooseBackupFolder?: () => Promise<import('../storage/wrappedBackup').BackupStatus | null>;
+      onBackupStatus?: (callback: (status: import('../storage/wrappedBackup').BackupStatus) => void) => () => void;
       exportWrapped: (contents: string) => Promise<string | null>;
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
       getPathForFile: (file: File) => string;
