@@ -1592,6 +1592,29 @@ input:focus-visible {
   letter-spacing: 0;
 }
 
+.icon-svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.icon-button .icon-svg {
+  width: 17px;
+  height: 17px;
+}
+
+.icon-action .icon-svg:first-child {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-action .icon-svg + .icon-svg {
+  width: 11px;
+  height: 11px;
+  margin-left: -8px;
+  margin-top: 9px;
+  background: #ffffff;
+}
+
 .icon-control {
   min-width: 40px !important;
   font-size: 16px !important;
@@ -1622,6 +1645,11 @@ input:focus-visible {
 .queue-remove {
   font-size: 18px;
   letter-spacing: 0;
+}
+
+.queue-move .icon-svg,
+.queue-remove .icon-svg {
+  display: block;
 }
 
 .sr-only {
