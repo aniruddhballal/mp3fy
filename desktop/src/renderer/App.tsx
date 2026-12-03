@@ -650,6 +650,7 @@ export function App() {
             onPlay={() => setIsPlaying(true)}
             onPause={() => { setIsPlaying(false); if (currentTrack && audioRef.current) savePlayback(currentTrack, audioRef.current.currentTime); }}
             onEnded={playNext}
+            onError={() => setError('This MP3 could not be opened for playback.')}
           />
         </div>
       </footer>

@@ -1,6 +1,5 @@
 import { parseFile } from 'music-metadata';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { DesktopTrack } from './types';
 
 const metadataCache = new Map<string, Promise<DesktopTrack>>();
@@ -27,8 +26,12 @@ export function trackFromPath(filePath: string): DesktopTrack {
     album: '',
     trackNumber: '',
     artworkUri: null,
-    uri: pathToFileURL(filePath).toString(),
+    uri: mediaUriForPath(filePath),
   };
+}
+
+export function mediaUriForPath(filePath: string): string {
+  return `mp3fy-media://track?path=${encodeURIComponent(filePath)}`;
 }
 
 function artworkDataUri(picture: { format: string; data: Uint8Array } | undefined) {

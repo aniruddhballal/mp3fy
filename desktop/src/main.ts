@@ -1,12 +1,18 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, protocol } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadAppState, saveAppState } from './storage/appState';
 
 let mainWindow: BrowserWindow | null = null;
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'mp3fy-media',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+}]);
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -103,6 +109,15 @@ ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
 });
 
 app.whenReady().then(() => {
+  protocol.handle('mp3fy-media', async (request) => {
+    const filePath = new URL(request.url).searchParams.get('path');
+    if (!filePath) return new Response('Missing media path.', { status: 400 });
+    try {
+      return await net.fetch(pathToFileURL(filePath).toString());
+    } catch {
+      return new Response('Media file could not be opened.', { status: 404 });
+    }
+  });
   createWindow();
   globalShortcut.register('MediaPlayPause', () => mainWindow?.webContents.send('playback:shortcut', 'toggle'));
   globalShortcut.register('MediaNextTrack', () => mainWindow?.webContents.send('playback:shortcut', 'next'));
