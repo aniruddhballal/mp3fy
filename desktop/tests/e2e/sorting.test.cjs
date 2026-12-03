@@ -175,6 +175,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await running.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...seekPosition, button: 'left', clickCount: 1 });
     await until(() => evaluate(`parseFloat(document.querySelector('[aria-label="Song progress"]').style.getPropertyValue('--playback-progress'))>30`), 'custom progress fill follows seek');
     await evaluate(`document.querySelector('[aria-label="Play"]').click()`);
+    await until(() => evaluate(`!document.querySelector('audio').paused && Boolean(document.querySelector('[aria-label="Pause"]'))`), 'resume playback before checking queue indicator');
     await evaluate(`document.querySelector('.player-bar-actions [aria-label="Open queue"]').click()`);
     await until(() => evaluate(`document.querySelectorAll('.queue-row').length===4`), 'visible queue');
     assert.ok(await evaluate(`Math.abs(document.querySelector('.context-rail').getBoundingClientRect().top-document.querySelector('.content-view').getBoundingClientRect().top)<1`));

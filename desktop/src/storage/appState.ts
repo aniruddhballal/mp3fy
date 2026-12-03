@@ -6,6 +6,7 @@ import { mediaUriForPath } from '../library/metadata';
 import { isPlaybackMode, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { sanitizeListSorts } from '../library/sort';
 import { EMPTY_WRAPPED_STATE, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { createBufferedWriter } from './bufferedWriter';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
 const EMPTY_STATE: DesktopAppState = {
@@ -17,7 +18,15 @@ const EMPTY_STATE: DesktopAppState = {
   wrapped: EMPTY_WRAPPED_STATE,
 };
 
-let writeQueue = Promise.resolve();
+let cachedState: DesktopAppState | null = null;
+let loading: Promise<DesktopAppState> | null = null;
+const writer = createBufferedWriter<DesktopAppState>(async state => {
+  const destination = statePath();
+  const temporary = `${destination}.tmp`;
+  await mkdir(path.dirname(destination), { recursive: true });
+  await writeFile(temporary, JSON.stringify(state), 'utf8');
+  await rename(temporary, destination);
+});
 
 function statePath() {
   return path.join(app.getPath('userData'), STATE_FILENAME);
@@ -89,22 +98,26 @@ function parseState(value: unknown): DesktopAppState {
 }
 
 export async function loadAppState(): Promise<DesktopAppState> {
-  try {
-    const serialized = await readFile(statePath(), 'utf8');
-    return parseState(JSON.parse(serialized));
-  } catch {
-    return { ...EMPTY_STATE };
-  }
+  if (cachedState) return cachedState;
+  loading ??= (async () => {
+    try { cachedState = parseState(JSON.parse(await readFile(statePath(), 'utf8'))); }
+    catch { cachedState = { ...EMPTY_STATE }; }
+    return cachedState;
+  })();
+  return loading;
 }
 
-export function saveAppState(value: unknown): Promise<void> {
-  const state = parseState(value);
-  writeQueue = writeQueue.catch(() => undefined).then(async () => {
-    const destination = statePath();
-    const temporary = `${destination}.tmp`;
-    await mkdir(path.dirname(destination), { recursive: true });
-    await writeFile(temporary, JSON.stringify(state), 'utf8');
-    await rename(temporary, destination);
-  });
-  return writeQueue;
+export async function saveAppState(value: unknown): Promise<void> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid desktop state update.');
+  await loadAppState();
+  const normalized = parseState(value);
+  const patch = Object.fromEntries(Object.entries(normalized).filter(([key]) => Object.hasOwn(value, key))) as Partial<DesktopAppState>;
+  cachedState = { ...cachedState!, ...patch };
+  writer.stage(cachedState);
+  // Library edits, seeks, pauses and playback changes remain immediately durable.
+  // Repeated listening-time updates share the next write instead of rewriting
+  // the whole library for every browser timeupdate event.
+  if (Object.keys(patch).some(key => key !== 'wrapped')) await writer.flush();
 }
+
+export const flushAppState = () => writer.flush();

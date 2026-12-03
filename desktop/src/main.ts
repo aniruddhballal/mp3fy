@@ -6,7 +6,7 @@ import { scanFolder } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
-import { loadAppState, saveAppState } from './storage/appState';
+import { flushAppState, loadAppState, saveAppState } from './storage/appState';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -31,6 +31,22 @@ const createWindow = () => {
   mainWindow = window;
 
   window.once('ready-to-show', () => window.show());
+
+  let allowClose = false;
+  let closing = false;
+  window.on('close', event => {
+    if (allowClose) return;
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    void flushAppState().then(() => {
+      allowClose = true;
+      window.close();
+    }).catch(error => {
+      closing = false;
+      dialog.showErrorBox('Could not save mp3fy data', String(error));
+    });
+  });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     void window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);

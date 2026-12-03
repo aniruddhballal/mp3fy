@@ -12,7 +12,7 @@ declare global {
       loadFolderArtwork: (folderPath: string) => Promise<string | null>;
       chooseImage: () => Promise<string | null>;
       getState: () => Promise<DesktopAppState>;
-      saveState: (state: DesktopAppState) => Promise<void>;
+      saveState: (state: Partial<DesktopAppState>) => Promise<void>;
       exportWrapped: (contents: string) => Promise<string | null>;
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
       getPathForFile: (file: File) => string;

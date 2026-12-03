@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
@@ -88,31 +88,35 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lyricsPanelRef = useRef<HTMLElement>(null);
 
-  const persistState = (changes: Partial<DesktopAppState>) => {
+  const persistState = useCallback((changes: Partial<DesktopAppState>) => {
     const next = { ...appState.current, ...changes };
     appState.current = next;
-    void desktop.saveState(next).catch(() => undefined);
-  };
+    void desktop.saveState(changes).catch(() => undefined);
+  }, [desktop]);
 
   const activePlaylist = playlists.find((playlist) => playlist.id === activePlaylistId) ?? null;
-  const visibleTracks = activePlaylist
-    ? activePlaylist.trackPaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track))
-    : activeFolderPath ? tracks.filter((track) => isTrackInFolder(track.path, activeFolderPath)) : tracks;
-  const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
+  const tracksByPath = useMemo(() => new Map(tracks.map(track => [track.path, track])), [tracks]);
+  const visibleTracks = useMemo(() => activePlaylist
+    ? activePlaylist.trackPaths.map(trackPath => tracksByPath.get(trackPath)).filter((track): track is DesktopTrack => Boolean(track))
+    : activeFolderPath ? tracks.filter(track => isTrackInFolder(track.path, activeFolderPath)) : tracks, [activePlaylist, activeFolderPath, tracks, tracksByPath]);
+  const queueTracks = useMemo(() => queuePaths.map(trackPath => tracksByPath.get(trackPath)).filter((track): track is DesktopTrack => Boolean(track)), [queuePaths, tracksByPath]);
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
   const sortKey = addingTracks ? 'library' : activePlaylist ? `playlist:${activePlaylist.id}` : activeFolderPath ? `folder:${activeFolderPath}` : 'library';
   const originalListSort = activePlaylist && !addingTracks ? PLAYLIST_LIST_SORT : DEFAULT_LIST_SORT;
   const listSort = effectiveListSort(listSorts[sortKey] ?? originalListSort, tracksToRender);
   const trackNumberSortAvailable = canSortByTrackNumber(tracksToRender);
-  const filteredTracks = filterTracks(sortTracks(tracksToRender, listSort), searchQuery);
+  const sortedTracks = useMemo(() => sortTracks(tracksToRender, listSort), [tracksToRender, listSort.field, listSort.direction]);
+  const filteredTracks = useMemo(() => filterTracks(sortedTracks, searchQuery), [sortedTracks, searchQuery]);
+  const playCountKey = filteredTracks.map(track => wrappedState.trackTotals[track.path]?.plays ?? 0).join(',');
+  const playCounts = useMemo(() => playCountKey ? playCountKey.split(',').map(Number) : [], [playCountKey]);
   const pageTitle = showHome ? 'Your library' : showWrapped ? 'Wrapped' : activePlaylist?.name ?? (activeFolderPath ? folderDisplayName(activeFolderPath) : 'Your library');
   const pageArtwork = showHome || showWrapped ? null : activePlaylist?.imageUri ?? (activeFolderPath ? folderArtwork[activeFolderPath] : null);
   const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
-  const wrappedDays = wrappedPeriod === 'all' ? [] : wrappedPeriodDays(wrappedState, wrappedPeriod, localDayKey());
-  const wrappedViewState = wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedDays);
-  const wrappedTotalSeconds = totalWrappedSeconds(wrappedViewState);
-  const wrappedTopTracks = topWrappedSongs(wrappedViewState);
-  const wrappedTopArtists = topWrappedArtists(wrappedViewState);
+  const today = localDayKey();
+  const wrappedViewState = useMemo(() => !showWrapped ? EMPTY_WRAPPED_STATE : wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedPeriodDays(wrappedState, wrappedPeriod, today)), [showWrapped, wrappedState, wrappedPeriod, today]);
+  const wrappedTotalSeconds = useMemo(() => totalWrappedSeconds(wrappedViewState), [wrappedViewState]);
+  const wrappedTopTracks = useMemo(() => topWrappedSongs(wrappedViewState), [wrappedViewState]);
+  const wrappedTopArtists = useMemo(() => topWrappedArtists(wrappedViewState), [wrappedViewState]);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -122,7 +126,7 @@ export function App() {
     lyricsPanelRef.current.querySelector<HTMLElement>(`[data-lyric-index="${activeLyricIndex}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeLyricIndex, showLyrics]);
 
-  const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode, nextSourcePaths = queueSourcePaths) => {
+  const persistPlayback = useCallback((track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode, nextSourcePaths = queueSourcePaths) => {
     persistState({ playback: track ? {
       path: track.path,
       currentTime: Math.max(0, Math.floor(currentTime)),
@@ -132,7 +136,7 @@ export function App() {
       mode: nextMode,
       repeatMode: nextRepeatMode,
     } : null });
-  };
+  }, [queuePaths, queueIndex, mode, repeatMode, queueSourcePaths, persistState]);
 
   const savePlayback = (track: DesktopTrack | null, currentTime: number) => {
     persistPlayback(track, currentTime);
@@ -264,7 +268,7 @@ export function App() {
     }
   };
 
-  const startTrack = (track: DesktopTrack, nextQueuePaths: string[], nextQueueIndex: number, nextMode = mode, nextSourcePaths = queueSourcePaths) => {
+  const startTrack = useCallback((track: DesktopTrack, nextQueuePaths: string[], nextQueueIndex: number, nextMode = mode, nextSourcePaths = queueSourcePaths) => {
     audioRef.current?.pause();
     if (currentTrack?.path === track.path && audioRef.current) audioRef.current.currentTime = 0;
     setPendingRestoreTime(null);
@@ -276,16 +280,16 @@ export function App() {
     wrappedSession.current = { path: track.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
     persistPlayback(track, 0, nextQueuePaths, nextQueueIndex, nextMode, repeatMode, nextSourcePaths);
     window.setTimeout(() => void audioRef.current?.play().catch(() => undefined), 0);
-  };
+  }, [currentTrack?.path, mode, queueSourcePaths, repeatMode, persistPlayback]);
 
-  const playTrack = (track: DesktopTrack) => {
+  const playTrack = useCallback((track: DesktopTrack) => {
     const built = buildQueue(filteredTracks, track, 'listed');
     const nextQueuePaths = built.tracks.map((item) => item.path);
     const nextSourcePaths = filteredTracks.map(item => item.path);
     setQueueSourcePaths(nextSourcePaths);
     setMode('listed');
     startTrack(track, nextQueuePaths, built.index, 'listed', nextSourcePaths);
-  };
+  }, [filteredTracks, startTrack]);
 
   const playNext = () => {
     if (!queueTracks.length) {
@@ -414,7 +418,7 @@ export function App() {
     persistState({ playlists: nextPlaylists });
   };
 
-  const updatePlaylistTracks = (trackPath: string, add: boolean) => {
+  const updatePlaylistTracks = useCallback((trackPath: string, add: boolean) => {
     if (!activePlaylist) return;
     const nextPaths = add
       ? [...activePlaylist.trackPaths, trackPath]
@@ -422,16 +426,16 @@ export function App() {
     const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, trackPaths: nextPaths } : playlist);
     setPlaylists(nextPlaylists);
     persistState({ playlists: nextPlaylists });
-  };
+  }, [activePlaylist, playlists, persistState]);
 
-  const moveTrackInPlaylist = (trackPath: string, offset: -1 | 1) => {
+  const moveTrackInPlaylist = useCallback((trackPath: string, offset: -1 | 1) => {
     if (!activePlaylist) return;
     const nextPaths = movePlaylistTrack(activePlaylist.trackPaths, trackPath, offset);
     if (nextPaths.every((path, index) => path === activePlaylist.trackPaths[index])) return;
     const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, trackPaths: nextPaths } : playlist);
     setPlaylists(nextPlaylists);
     persistState({ playlists: nextPlaylists });
-  };
+  }, [activePlaylist, playlists, persistState]);
 
   const openHome = () => {
     setShowHome(true);
@@ -618,6 +622,39 @@ export function App() {
     return () => window.removeEventListener('keydown', handleShortcut);
   });
 
+  const trackRows = useMemo(() => showHome || showWrapped ? null : filteredTracks.map((track, index) => {
+              const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
+              const rowNumber = trackNumberSortAvailable ? track.trackNumber || '—' : String(index + 1);
+              const rowNumberLabel = trackNumberSortAvailable ? (track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable') : `Row ${index + 1}`;
+              const playCount = playCounts[index] ?? 0;
+              return (
+                <li className="track-entry" key={track.path}>
+                  <button
+                    className={currentTrack?.path === track.path ? 'track-row active' : 'track-row'}
+                    type="button"
+                    onClick={() => playTrack(track)}
+                  >
+                    <span className="track-leading">
+                      {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <>
+                        <span className="track-number" aria-label={rowNumberLabel}>{rowNumber}</span>
+                        <span className="play-hint" aria-hidden="true">▶</span>
+                      </>}
+                    </span>
+                    {track.artworkUri ? <img className="track-artwork" loading="lazy" decoding="async" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
+                    <span className="track-copy">
+                      <span>{track.title}</span>
+                      <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
+                    </span>
+                    <span className="track-album" title={track.album}>{track.album || '—'}</span>
+                    <span className="track-plays" aria-label={`${playCount} ${playCount === 1 ? 'play' : 'plays'}`} title="All-time plays">{playCount.toLocaleString()}</span>
+                    <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
+                  </button>
+                  {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><Icon name={inPlaylist ? 'check' : 'add'} /></button> : null}
+                  {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`} title="Move up"><Icon name="arrow-up" /></button><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`} title="Move down"><Icon name="arrow-down" /></button><button className="icon-button danger" type="button" onClick={() => updatePlaylistTracks(track.path, false)} aria-label={`Remove ${track.title} from playlist`} title="Remove from playlist"><Icon name="close" /></button></div> : null}
+                </li>
+              );
+            }), [showHome, showWrapped, filteredTracks, activePlaylist, addingTracks, currentTrack?.path, isPlaying, trackNumberSortAvailable, playCounts, playTrack, updatePlaylistTracks, moveTrackInPlaylist]);
+
   return (
     <main
       className={isDragActive ? 'app-shell drag-active' : 'app-shell'}
@@ -729,38 +766,7 @@ export function App() {
             <span className="track-duration" aria-hidden="true">TIME</span>
           </div>
           <ul className="track-list">
-            {filteredTracks.map((track, index) => {
-              const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
-              const rowNumber = trackNumberSortAvailable ? track.trackNumber || '—' : String(index + 1);
-              const rowNumberLabel = trackNumberSortAvailable ? (track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable') : `Row ${index + 1}`;
-              const playCount = wrappedState.trackTotals[track.path]?.plays ?? 0;
-              return (
-                <li className="track-entry" key={track.path}>
-                  <button
-                    className={currentTrack?.path === track.path ? 'track-row active' : 'track-row'}
-                    type="button"
-                    onClick={() => playTrack(track)}
-                  >
-                    <span className="track-leading">
-                      {currentTrack?.path === track.path ? <PlayingBars playing={isPlaying} /> : <>
-                        <span className="track-number" aria-label={rowNumberLabel}>{rowNumber}</span>
-                        <span className="play-hint" aria-hidden="true">▶</span>
-                      </>}
-                    </span>
-                    {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
-                    <span className="track-copy">
-                      <span>{track.title}</span>
-                      <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
-                    </span>
-                    <span className="track-album" title={track.album}>{track.album || '—'}</span>
-                    <span className="track-plays" aria-label={`${playCount} ${playCount === 1 ? 'play' : 'plays'}`} title="All-time plays">{playCount.toLocaleString()}</span>
-                    <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
-                  </button>
-                  {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><Icon name={inPlaylist ? 'check' : 'add'} /></button> : null}
-                  {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`} title="Move up"><Icon name="arrow-up" /></button><button className="icon-button" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`} title="Move down"><Icon name="arrow-down" /></button><button className="icon-button danger" type="button" onClick={() => updatePlaylistTracks(track.path, false)} aria-label={`Remove ${track.title} from playlist`} title="Remove from playlist"><Icon name="close" /></button></div> : null}
-                </li>
-              );
-            })}
+            {trackRows}
           </ul>
           </>
         ) : null}
