@@ -109,6 +109,97 @@ button:disabled {
   padding: 32px;
 }
 
+.player-screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 20px 20px 0 0;
+  background: #000000;
+  color: #ffffff;
+  padding: 28px 40px 36px;
+}
+
+.player-screen-header,
+.player-screen-controls,
+.custom-progress > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.player-screen-header .now-playing-label {
+  color: #cccccc;
+}
+
+.player-hero-art {
+  display: grid;
+  width: min(420px, 60vh);
+  aspect-ratio: 1;
+  place-items: center;
+  margin: 34px auto 26px;
+  background: #222222;
+  color: #aaaaaa;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.player-hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.player-screen-copy {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.player-screen-copy .eyebrow {
+  color: #aaaaaa;
+  margin-bottom: 8px;
+}
+
+.player-screen-copy h2 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 48px);
+  letter-spacing: -0.04em;
+}
+
+.player-screen-copy p {
+  margin: 8px 0 0;
+  color: #cccccc;
+  font-size: 18px;
+}
+
+.player-screen-copy small {
+  display: block;
+  margin-top: 8px;
+  color: #888888;
+}
+
+.custom-progress {
+  width: min(720px, 100%);
+  margin: 28px auto 20px;
+}
+
+.custom-progress input {
+  width: 100%;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.custom-progress > div {
+  color: #aaaaaa;
+  font-size: 11px;
+}
+
+.player-screen-controls {
+  justify-content: center;
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
 .home-heading {
   display: flex;
   align-items: end;

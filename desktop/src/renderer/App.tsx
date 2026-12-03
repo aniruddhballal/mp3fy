@@ -26,6 +26,11 @@ function playlistId() {
   return `playlist-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '00:00';
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
 export function App() {
   const desktop = window.mp3fyDesktop;
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -64,6 +69,8 @@ export function App() {
   const [lyricsBusy, setLyricsBusy] = useState(false);
   const [showLyrics, setShowLyrics] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [showPlayer, setShowPlayer] = useState(false);
   const [error, setError] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lyricsPanelRef = useRef<HTMLElement>(null);
@@ -141,6 +148,7 @@ export function App() {
       const result = await desktop.chooseFolder();
       if (result) {
         applyScan(result, true);
+        setShowPlayer(false);
         setShowHome(true);
         setActiveFolderPath(null);
         setActivePlaylistId(null);
@@ -219,6 +227,8 @@ export function App() {
     audioRef.current?.pause();
     setPendingRestoreTime(null);
     setCurrentTrack(track);
+    setShowPlayer(true);
+    setDuration(0);
     setQueuePaths(nextQueuePaths);
     setQueueIndex(nextQueueIndex);
     wrappedSession.current = { path: track.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
@@ -306,6 +316,15 @@ export function App() {
     else audio.pause();
   };
 
+  const seekTo = (nextTime: number) => {
+    const audio = audioRef.current;
+    if (!audio || !currentTrack || !Number.isFinite(nextTime)) return;
+    audio.currentTime = Math.max(0, Math.min(nextTime, Number.isFinite(audio.duration) ? audio.duration : nextTime));
+    setCurrentTime(audio.currentTime);
+    if (wrappedSession.current) wrappedSession.current.lastAudioTime = audio.currentTime;
+    savePlayback(currentTrack, audio.currentTime);
+  };
+
   const createPlaylist = () => {
     const name = window.prompt('Playlist name');
     if (!name?.trim()) return;
@@ -367,6 +386,7 @@ export function App() {
   };
 
   const openHome = () => {
+    setShowPlayer(false);
     setShowHome(true);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -376,6 +396,7 @@ export function App() {
   };
 
   const openFolder = (folderPath: string) => {
+    setShowPlayer(false);
     setShowHome(false);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -385,6 +406,7 @@ export function App() {
   };
 
   const openPlaylist = (playlistIdToOpen: string) => {
+    setShowPlayer(false);
     setShowHome(false);
     setShowWrapped(false);
     setActiveFolderPath(null);
@@ -565,10 +587,18 @@ export function App() {
             {playlist.name}
           </button>
         ))}
-        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
+        <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowPlayer(false); setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}>WRAPPED</button>
       </nav>
 
-      {showHome ? (
+      {showPlayer && currentTrack ? (
+        <section className="player-screen">
+          <div className="player-screen-header"><button className="small-button" type="button" onClick={() => setShowPlayer(false)}>BACK</button><span className="now-playing-label">NOW PLAYING</span><button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE</button></div>
+          <div className="player-hero-art">{currentTrack.artworkUri ? <img src={currentTrack.artworkUri} alt="" /> : <span>mp3fy</span>}</div>
+          <div className="player-screen-copy"><p className="eyebrow">{activePlaylist?.name || 'LOCAL MUSIC'}</p><h2>{currentTrack.title}</h2>{currentTrack.artist ? <p>{currentTrack.artist}</p> : null}{currentTrack.album ? <small>{currentTrack.album}{currentTrack.trackNumber ? ` · #${currentTrack.trackNumber}` : ''}</small> : null}</div>
+          <div className="custom-progress"><input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={(event) => seekTo(Number(event.target.value))} disabled={!duration} aria-label="Song progress" /><div><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div></div>
+          <div className="player-screen-controls"><button className="control-button" type="button" onClick={playPrevious}>PREV</button><button className="control-button primary" type="button" onClick={togglePlayback}>{isPlaying ? 'PAUSE' : 'PLAY'}</button><button className="control-button" type="button" onClick={playNext}>NEXT</button><button className="control-button" type="button" onClick={() => { if (lyrics) setShowLyrics((current) => !current); else void loadLyrics(); }} disabled={lyricsBusy}>{lyricsBusy ? 'LYRICS...' : 'LYRICS'}</button></div>
+        </section>
+      ) : showHome ? (
         <section className="home-panel">
           <div className="home-heading">
             <div>
@@ -729,6 +759,7 @@ export function App() {
             controls
             src={currentTrack?.uri}
             onLoadedMetadata={handleLoadedMetadata}
+            onDurationChange={() => setDuration(Number.isFinite(audioRef.current?.duration) ? audioRef.current?.duration ?? 0 : 0)}
             onTimeUpdate={handleTimeUpdate}
             onPlay={() => setIsPlaying(true)}
             onPause={() => { setIsPlaying(false); if (currentTrack && audioRef.current) savePlayback(currentTrack, audioRef.current.currentTime); }}
