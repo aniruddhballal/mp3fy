@@ -1,6 +1,8 @@
 import { app } from 'electron';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { constants } from 'node:fs';
+import { WrappedDatabase } from './wrappedDatabase';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/types';
 import { mediaUriForPath } from '../library/metadata';
 import { isPlaybackMode, type PlaybackMode, type RepeatMode } from '../playback/queue';
@@ -18,14 +20,21 @@ const EMPTY_STATE: DesktopAppState = {
   wrapped: EMPTY_WRAPPED_STATE,
 };
 
+let wrappedDatabase: WrappedDatabase;
+let lastJsonState: string | undefined;
 let cachedState: DesktopAppState | null = null;
 let loading: Promise<DesktopAppState> | null = null;
 const writer = createBufferedWriter<DesktopAppState>(async state => {
   const destination = statePath();
   const temporary = `${destination}.tmp`;
   await mkdir(path.dirname(destination), { recursive: true });
-  await writeFile(temporary, JSON.stringify(state), 'utf8');
+  wrappedDatabase.save(state.wrapped);
+  const { wrapped: _wrapped, ...settings } = state;
+  const serialized = JSON.stringify(settings);
+  if (serialized === lastJsonState) return;
+  await writeFile(temporary, serialized, 'utf8');
   await rename(temporary, destination);
+  lastJsonState = serialized;
 });
 
 function statePath() {
@@ -103,8 +112,24 @@ function parseState(value: unknown): DesktopAppState {
 export async function loadAppState(): Promise<DesktopAppState> {
   if (cachedState) return cachedState;
   loading ??= (async () => {
-    try { cachedState = parseState(JSON.parse(await readFile(statePath(), 'utf8'))); }
-    catch { cachedState = { ...EMPTY_STATE }; }
+    let legacy: DesktopAppState;
+    let exists = false;
+    try { legacy = parseState(JSON.parse(await readFile(statePath(), 'utf8'))); exists = true; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      legacy = { ...EMPTY_STATE };
+    }
+    await mkdir(app.getPath('userData'), { recursive: true });
+    wrappedDatabase = new WrappedDatabase(path.join(app.getPath('userData'), 'mp3fy-wrapped.db'));
+    if (!wrappedDatabase.migrated) {
+      // Preserve an exact pre-migration copy, never overwrite an existing backup.
+      if (exists) {
+        try { await copyFile(statePath(), `${statePath()}.pre-sqlite.json`, constants.COPYFILE_EXCL); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+      }
+      wrappedDatabase.save(legacy.wrapped);
+    }
+    cachedState = { ...legacy, wrapped: wrappedDatabase.load() };
     return cachedState;
   })();
   return loading;

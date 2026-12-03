@@ -521,7 +521,7 @@ export function App() {
       if (legacyFolderPath) {
         void desktop.scanFolder(legacyFolderPath).then((result) => { if (!cancelled) applyScan(result); }).catch(() => undefined);
       }
-    }).catch(() => { if (!cancelled) setStateReady(true); });
+    }).catch(() => { if (!cancelled) { setError('Could not load saved library or Wrapped history. Your saved files have been preserved.'); setStateReady(true); } });
     return () => { cancelled = true; };
   }, []);
 

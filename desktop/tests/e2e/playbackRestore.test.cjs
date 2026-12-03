@@ -3,7 +3,7 @@ const { mkdtemp, mkdir, copyFile, readFile, writeFile, rm } = require('node:fs/p
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { desktopRoot, launch, until } = require('./electronHarness.cjs');
+const { desktopRoot, launch, until, readStoredState } = require('./electronHarness.cjs');
 
 for (const withCache of [true, false]) {
 test(`cold launch restores playback ${withCache ? 'with' : 'without'} a cached library and survives close/reopen`, { timeout: 60000 }, async () => {
@@ -20,13 +20,16 @@ test(`cold launch restores playback ${withCache ? 'with' : 'without'} a cached l
     const wrapped = { trackTotals: { retained: { title: 'Earlier listening', artist: 'Artist', listeningSeconds: 100, plays: 2 } }, dailySeconds: {}, dailyTrackTotals: {} };
     await writeFile(stateFile, JSON.stringify({ selectedFolderPath: music, selectedFolderPaths: [music], cachedTracks: withCache ? tracks : [], playlists: [], playback: { path: paths[0], currentTime: 2, queuePaths: paths, queueIndex: 0, mode: 'listed', repeatMode: 'all' }, wrapped }));
 
+    const legacyContents = await readFile(stateFile, 'utf8');
     running = await launch(profile);
     // Duration is absent from the cache: its arrival proves the background scan
     // and metadata refresh have finished, rather than just the cached restore.
     await until(async () => {
-      const state = JSON.parse(await readFile(stateFile, 'utf8'));
+      const state = await readStoredState(stateFile);
       return state.cachedTracks.length === 2 && state.cachedTracks.every(track => track.durationSeconds > 0);
     }, 'library metadata refresh');
+    assert.equal(await readFile(`${stateFile}.pre-sqlite.json`, 'utf8'), legacyContents, 'migration keeps the exact original state as a backup');
+    assert.equal(JSON.parse(await readFile(stateFile, 'utf8')).wrapped, undefined, 'live Wrapped data no longer lives in the library JSON');
     let player = await running.evaluate(`({title:document.querySelector('.now-playing-title').textContent,time:document.querySelector('audio').currentTime,paused:document.querySelector('audio').paused})`);
     assert.equal(player.title, 'Last song', 'background scanning must not clear the restored song');
     assert.equal(player.paused, true, 'restoring a song must not autoplay');
@@ -37,24 +40,25 @@ test(`cold launch restores playback ${withCache ? 'with' : 'without'} a cached l
     await until(() => running.evaluate('!document.querySelector("audio").paused'), 'play second song');
     await running.evaluate('document.querySelector("audio").currentTime=3');
     await until(async () => {
-      const state = JSON.parse(await readFile(stateFile, 'utf8'));
+      const state = await readStoredState(stateFile);
       return state.playback.path === paths[1] && state.playback.currentTime >= 3;
     }, 'persist latest song and position');
     assert.equal(await running.evaluate('document.querySelector("audio").paused'), false);
     await until(async () => {
-      const saved = JSON.parse(await readFile(stateFile, 'utf8'));
+      const saved = await readStoredState(stateFile);
       return saved.wrapped.collectionTotals?.[`folder:${music}`]?.listeningSeconds > 0;
     }, 'listening after seek is saved');
     await running.closeWindow();
     running = await launch(profile);
     await until(() => running.evaluate(`document.querySelector('.now-playing-title')?.textContent==='Another song' && document.querySelector('audio').currentTime>=2.9`), 'latest song after cold restart');
     assert.equal(await running.evaluate('document.querySelector("audio").paused'), true, JSON.stringify(await running.evaluate('window.__testPlayCalls')));
-    const state = JSON.parse(await readFile(stateFile, 'utf8'));
+    const state = await readStoredState(stateFile);
     assert.equal(state.playback.path, paths[1]);
     assert.deepEqual(state.playback.collection, { id: music, name: 'Music', kind: 'folder' });
     assert.ok(state.wrapped.collectionTotals[`folder:${music}`].listeningSeconds > 0);
     assert.equal(state.wrapped.trackTotals.retained.listeningSeconds, 100);
     assert.equal(state.wrapped.trackTotals.retained.plays, 2);
+    assert.equal(await readFile(`${stateFile}.pre-sqlite.json`, 'utf8'), legacyContents, 'restart must not replace the migration backup');
 
     // Explicitly removing the selected folder must clear the whole player,
     // including the stale times that accompanied "Nothing selected" before.

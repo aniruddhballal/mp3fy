@@ -3,7 +3,7 @@ const { mkdtemp, mkdir, readFile, writeFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { desktopRoot, launch, until } = require('./electronHarness.cjs');
+const { desktopRoot, launch, until, readStoredState } = require('./electronHarness.cjs');
 
 function taggedMp3(audio, tags) {
   const frames = Object.entries(tags).map(([name, value]) => {
@@ -46,7 +46,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [{ id: 'saved-selection', name: 'Saved selection', imageUri: null, trackPaths: [path.join(albumFolder, 'Alpha.mp3'), path.join(albumFolder, 'Beta.mp3')] }], playback: null, wrapped: { trackTotals, dailySeconds: {}, dailyTrackTotals: {} } }));
     running = await launch(profile);
     await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
-    const state = async () => JSON.parse(await readFile(stateFile, 'utf8'));
+    const state = async () => await readStoredState(stateFile);
     await until(async () => (await state()).cachedTracks.filter(track => track.durationSeconds > 0).length === 7, 'tagged library metadata');
     const evaluate = expression => running.evaluate(expression);
     const rows = () => evaluate(`[...document.querySelectorAll('.track-copy > span:first-child')].map(span=>span.textContent)`);

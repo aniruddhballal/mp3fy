@@ -99,4 +99,17 @@ async function launch(profile) {
   }
 }
 
-module.exports = { desktopRoot, launch, until };
+async function readStoredState(filename) {
+  const state = JSON.parse(await readFile(filename, 'utf8'));
+  const databasePath = path.join(path.dirname(filename), 'mp3fy-wrapped.db');
+  const { existsSync } = require('node:fs');
+  if (existsSync(databasePath)) {
+    require('tsx/cjs');
+    const { WrappedDatabase } = require('../../src/storage/wrappedDatabase.ts');
+    const database = new WrappedDatabase(databasePath, true);
+    try { if (database.migrated) state.wrapped = database.load(); } finally { database.close(); }
+  }
+  return state;
+}
+
+module.exports = { desktopRoot, launch, until, readStoredState };
