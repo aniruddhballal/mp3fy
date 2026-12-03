@@ -20,6 +20,7 @@ export type IconName =
   | 'previous'
   | 'queue'
   | 'repeat'
+  | 'repeat-one'
   | 'shuffle'
   | 'timer'
   | 'upload';
@@ -45,7 +46,8 @@ const paths: Record<IconName, string[]> = {
   play: ['m8 5 11 7-11 7V5Z'],
   previous: ['M6 5v14', 'm18 6-9 6 9 6V6Z'],
   queue: ['M4 5h11', 'M4 9h11', 'M4 13h7', 'M17 14h3', 'M17 18h3', 'M17 16v4'],
-  repeat: ['M17 2l3 3-3 3', 'M4 5h16', 'M7 22l-3-3 3-3', 'M20 19H4'],
+  repeat: ['m17 2 4 4-4 4', 'M3 11V8a2 2 0 0 1 2-2h16', 'm7 22-4-4 4-4', 'M21 13v3a2 2 0 0 1-2 2H3'],
+  'repeat-one': ['m17 2 4 4-4 4', 'M3 11V8a2 2 0 0 1 2-2h16', 'm7 22-4-4 4-4', 'M21 13v3a2 2 0 0 1-2 2H3', 'm10 10 2-1v6', 'M10 15h4'],
   shuffle: ['M16 3h5v5', 'M4 4l16 16', 'M20 16v5h-5', 'M4 20l5-5', 'M15 9l3-3'],
   timer: ['M10 2h4', 'M12 14V8', 'M5.5 5.5 4 4', 'M18.5 5.5 20 4', 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z'],
   upload: ['M12 15V3', 'm7 8 5-5 5 5', 'M5 21h14'],

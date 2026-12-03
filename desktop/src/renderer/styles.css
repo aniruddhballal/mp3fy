@@ -1059,6 +1059,7 @@ input:focus-visible {
 .library-toolbar {
   border-bottom: 1px solid #000000;
   padding-bottom: 14px;
+  justify-content: flex-end;
 }
 
 .playlist-heading img,
@@ -1463,6 +1464,20 @@ input:focus-visible {
   font-size: 30px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.page-artwork {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  object-fit: cover;
 }
 
 .workspace-status {

@@ -39,7 +39,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     for (const [title, album] of [['Foreign A', 'Z album'], ['Foreign B', 'A album'], ['Foreign Missing', '']]) {
       await writeFile(path.join(mixedFolder, `${title}.mp3`), taggedMp3(audio, { TIT2: title, TPE1: 'Other artist', TALB: album, TRCK: '1' }));
     }
-    await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [], playback: null, wrapped: { trackTotals: {}, dailySeconds: {}, dailyTrackTotals: {} } }));
+    await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [{ id: 'saved-selection', name: 'Saved selection', imageUri: null, trackPaths: [path.join(albumFolder, 'Alpha.mp3'), path.join(albumFolder, 'Beta.mp3')] }], playback: null, wrapped: { trackTotals: {}, dailySeconds: {}, dailyTrackTotals: {} } }));
     running = await launch(profile);
     await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     const state = async () => JSON.parse(await readFile(stateFile, 'utf8'));
@@ -48,7 +48,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     const rows = () => evaluate(`[...document.querySelectorAll('.track-copy > span:first-child')].map(span=>span.textContent)`);
     const openFolder = async name => {
       await evaluate(`[...document.querySelectorAll('.sidebar-folder')].find(button=>button.textContent===${JSON.stringify(name)}).click()`);
-      await until(() => evaluate(`document.querySelector('.folder-label')?.textContent===${JSON.stringify(name)}`), 'folder navigation');
+      await until(() => evaluate(`document.querySelector('.app-header h1')?.textContent===${JSON.stringify(name)}`), 'folder navigation');
     };
     const header = async field => {
       const before = await evaluate(`document.querySelector('[data-sort-field="${field}"]').dataset.sortDirection`);
@@ -76,6 +76,25 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
 
     assert.equal(await evaluate(`document.querySelectorAll('select').length`), 0, 'sorting and playback use no dropdowns');
     assert.equal(await evaluate(`document.querySelector('footer .now-playing-label')`), null);
+    assert.equal(await evaluate(`document.body.innerText.includes('DESKTOP EDITION')`), false);
+    assert.equal(await evaluate(`document.querySelector('.sidebar-edition').textContent`), 'DESKTOP');
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Create playlist"] span').textContent`), 'Playlist');
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Add folder"] span').textContent`), 'Folder');
+    assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '7 TRACKS · 2 FOLDERS');
+    const assertSinglePlaybackControls = async () => {
+      for (const selector of ['[aria-label="Open queue"]', '[data-repeat-mode]', '.playback-order-toggle']) {
+        assert.equal(await evaluate(`document.querySelectorAll('${selector}').length`), 1);
+        assert.equal(await evaluate(`document.querySelector('footer').contains(document.querySelector('${selector}'))`), true);
+      }
+    };
+    await assertSinglePlaybackControls();
+    const repeatAll = await evaluate(`document.querySelector('[data-repeat-mode] svg').innerHTML`);
+    await evaluate(`document.querySelector('[data-repeat-mode]').click()`);
+    await until(() => evaluate(`document.querySelector('[data-repeat-mode]').dataset.repeatMode==='one'`), 'repeat one toggle');
+    assert.notEqual(await evaluate(`document.querySelector('[data-repeat-mode] svg').innerHTML`), repeatAll);
+    assert.equal(await evaluate(`document.querySelector('[data-repeat-mode]').getAttribute('aria-label')`), 'Repeat one');
+    await evaluate(`document.querySelector('[data-repeat-mode]').click()`);
+    await until(() => evaluate(`document.querySelector('[data-repeat-mode]').dataset.repeatMode==='all'`), 'repeat all toggle');
     const sidebar = await evaluate(`(()=>{const folder=getComputedStyle(document.querySelector('.sidebar-folder'));const nav=getComputedStyle(document.querySelector('.nav-item'));return {folder:folder.padding,nav:nav.padding,layout:folder.display}})()`);
     assert.equal(sidebar.folder, sidebar.nav);
     assert.equal(sidebar.layout, 'flex');
@@ -88,7 +107,16 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.folder-card small')).color`), 'rgb(255, 255, 255)');
     await running.call('CSS.forcePseudoState', { nodeId: card.result.nodeId, forcedPseudoClasses: [] });
 
+    await evaluate(`[...document.querySelectorAll('nav button')].find(button=>button.textContent==='Saved selection').click()`);
+    await until(() => evaluate(`document.querySelector('.app-header h1').textContent==='Saved selection'`), 'playlist heading');
+    assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '2 TRACKS');
+    assert.equal(await evaluate(`document.querySelector('.library-toolbar').textContent.includes('Saved selection')`), false);
+    await assertSinglePlaybackControls();
+
     await openFolder('Single album');
+    assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '4 TRACKS');
+    assert.equal(await evaluate(`document.querySelector('.library-toolbar').textContent.includes('Single album')`), false);
+    await assertSinglePlaybackControls();
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), false);
     await header('title');
@@ -125,6 +153,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
 
     await openFolder('Mixed albums');
+    assert.equal(await evaluate(`document.querySelector('.workspace-status').textContent`), '3 TRACKS');
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), true);
     await header('album');
     await expectRows(['Foreign B', 'Foreign A', 'Foreign Missing']);
