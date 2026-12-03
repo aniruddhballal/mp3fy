@@ -291,10 +291,17 @@ button:disabled {
 }
 
 .lyrics-line {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   margin: 0;
   color: #8a8a82;
+  cursor: pointer;
   font-size: 16px;
   line-height: 1.5;
+  padding: 2px 4px;
+  text-align: left;
   transition: color 120ms ease, transform 120ms ease;
 }
 

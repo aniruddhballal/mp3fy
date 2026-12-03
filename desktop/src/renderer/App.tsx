@@ -66,6 +66,7 @@ export function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [error, setError] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lyricsPanelRef = useRef<HTMLElement>(null);
 
   const persistState = (changes: Partial<DesktopAppState>) => {
     const next = { ...appState.current, ...changes };
@@ -86,6 +87,11 @@ export function App() {
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
+
+  useEffect(() => {
+    if (!showLyrics || activeLyricIndex < 0 || !lyricsPanelRef.current) return;
+    lyricsPanelRef.current.querySelector<HTMLElement>(`[data-lyric-index="${activeLyricIndex}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeLyricIndex, showLyrics]);
 
   const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
     persistState({ playback: track ? {
@@ -687,7 +693,7 @@ export function App() {
       ) : null}
 
       {showLyrics ? (
-        <aside className="lyrics-panel">
+        <aside className="lyrics-panel" ref={lyricsPanelRef}>
           <div className="lyrics-header">
             <div>
               <p className="now-playing-label">LYRICS</p>
@@ -696,7 +702,7 @@ export function App() {
             <button className="small-button" type="button" onClick={() => setShowLyrics(false)}>CLOSE</button>
           </div>
           {!lyrics ? <p className="empty-state">Load lyrics from LRCLIB.</p> : null}
-          {lyrics?.kind === 'synced' ? <div className="lyrics-lines">{lyrics.lines.map((line, index) => <p className={index === activeLyricIndex ? 'lyrics-line active' : 'lyrics-line'} key={`${line.timestampMs}-${index}`}>{line.text || '♪'}</p>)}</div> : null}
+          {lyrics?.kind === 'synced' ? <div className="lyrics-lines">{lyrics.lines.map((line, index) => <button className={index === activeLyricIndex ? 'lyrics-line active' : 'lyrics-line'} data-lyric-index={index} type="button" key={`${line.timestampMs}-${index}`} onClick={() => { const nextTime = line.timestampMs / 1000; if (audioRef.current) audioRef.current.currentTime = nextTime; setCurrentTime(nextTime); if (wrappedSession.current) wrappedSession.current.lastAudioTime = nextTime; if (currentTrack) savePlayback(currentTrack, nextTime); }}>{line.text || '♪'}</button>)}</div> : null}
           {lyrics?.kind === 'plain' ? <pre className="plain-lyrics">{lyrics.plainLyrics}</pre> : null}
           {lyrics?.kind === 'instrumental' ? <p className="empty-state">This track is instrumental.</p> : null}
           {lyrics?.kind === 'not-found' ? <p className="empty-state">No lyrics were found for this track.</p> : null}
