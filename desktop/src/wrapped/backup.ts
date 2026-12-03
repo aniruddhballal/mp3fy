@@ -58,9 +58,10 @@ function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
     throw new Error('Invalid Android Wrapped track.');
   }
   const trackTotals: DesktopWrappedState['trackTotals'] = {};
+  const tracksWithAllTime = new Set(value.periods.filter((row) => row.grain === 'all').map((row) => row.songKey));
   for (const row of value.periods) {
     if (!tracks.has(row.songKey) || !validNumber(row.listenedMs) || !validNumber(row.plays)) throw new Error('Invalid Android Wrapped ranking.');
-    if (row.grain !== 'all' && row.grain !== 'day') continue;
+    if (row.grain !== 'all' && (row.grain !== 'day' || tracksWithAllTime.has(row.songKey))) continue;
     const track = tracks.get(row.songKey) as AndroidWrappedBackup['tracks'][number];
     const path = `android-wrapped:${row.songKey}`;
     const previous = trackTotals[path] ?? { title: track.title, artist: track.artist, listeningSeconds: 0, plays: 0 };

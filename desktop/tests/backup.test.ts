@@ -21,7 +21,10 @@ test('desktop Wrapped backup imports Android v1 totals', () => {
     version: 1,
     createdAt: '2026-12-03T10:00:00.000Z',
     tracks: [{ songKey: 'song-key', title: 'Song', artist: 'Artist' }],
-    periods: [{ grain: 'all', period: '*', songKey: 'song-key', listenedMs: 60000, plays: 2 }],
+    periods: [
+      { grain: 'all', period: '*', songKey: 'song-key', listenedMs: 60000, plays: 2 },
+      { grain: 'day', period: '2026-12-03', songKey: 'song-key', listenedMs: 60000, plays: 1 },
+    ],
     days: [{ period: '2026-12-03', listenedMs: 60000 }],
     months: [],
   });
