@@ -1,8 +1,8 @@
 # mp3fy Desktop
 
-The Windows, Ubuntu/Linux, and macOS targets share the same Electron main/preload code, React interface, styles, and features. The Expo Android app at the repository root is built separately.
+The Electron desktop companion uses the Android app's sharp monochrome style. Windows, Ubuntu/Linux, and macOS targets share the same main/preload code and React interface; Android is built separately from the repository root. Ubuntu x86-64 has been packaged and integration-tested. Windows, macOS, and other Linux architectures still require their own platform validation.
 
-## Development
+## Install dependencies and start
 
 From `desktop/`:
 
@@ -11,48 +11,107 @@ npm ci
 npm start
 ```
 
-`npm start` also works from the repository root. The launcher automatically uses Node 22 when the system Node is older than 22.12, without replacing your system installation. The first such launch requires internet to download that runtime; npm caches it for later launches. It also removes an inherited `ELECTRON_RUN_AS_NODE` setting so Electron opens a window normally. Keep Node 22.12 or newer for running the build and test commands directly.
+Or, from the repository root:
 
-The root Android development server is available with `npm run start:mobile`.
+```sh
+npm --prefix desktop ci
+npm start
+```
 
-Folder lists default to song-title ascending order. Click the **Title** or **Album** column heading to cycle ascending, descending, and original order; an arrow shows the active sort direction. The **#** heading offers the same cycle only when every song in the folder has the same nonempty album tag. Track numbers sort numerically. Sort choices are remembered per folder. Custom playlists return to their manual order on the third click without rewriting the playlist.
+The launcher automatically uses Node 22 when the system Node is older than 22.12, without replacing the system installation. Its first runtime download requires internet; npm caches it for later launches. It also removes inherited `ELECTRON_RUN_AS_NODE` so Electron opens a window normally. Build and test commands require a supported Node 22.12+ runtime directly; they do not use the start script's automatic runtime selection.
 
-Selecting a song builds its queue from the displayed list (including the current search filter), with that song first, followed by the songs below it, then those above it. The player's **Playback order** icon cycles through as-listed, filename, title, artist, and shuffle ordering; its hover tooltip names the current and next modes. **As listed** restores the source order captured when playback started. These controls change the current queue without interrupting the song or borrowing tracks from another folder you browse. Sorting a view alone leaves an existing queue unchanged until you select a song from that view.
+Use `npm run start:mobile` at the repository root for Android's Expo development server.
 
-Drag queue rows using their grip to reorder them; crosses remove individual queued songs. The current song stays pinned and shows the same playing/paused bars as the song list. Keyboard users can focus a movable queue row and use Alt+Up/Down to move it within the same side of the current song.
+## First launch and backup folder
 
-The desktop app includes local MP3 folders, metadata/artwork, playback and editable queues, playlists, search, synced lyrics, Wrapped history, and backup import/export. Desktop state is stored in Electron's per-user app data directory; music files are read only.
+Selecting a permanent Wrapped backup folder is required before adding music, making playlists, or playing songs. No user's personal backup path is hardcoded into the app. The selected location is remembered in that user's profile.
 
-## Ubuntu build and installation
+The file is always named `mp3fy-wrapped.json`:
 
-Build on Ubuntu with the Debian packaging tools installed:
+- **Save Backup** updates that same file without another name/location dialog.
+- History changes schedule an automatic save after 60 seconds; normal window/app exit flushes pending history.
+- Wrapped shows the backup folder and last saved time. **Change folder** selects a new destination.
+- Writes use a verified temporary file followed by atomic replacement. Failed writes leave the previous backup intact and report an error; mp3fy does not silently choose another folder.
+
+On a fresh installation, selecting a folder containing a valid backup restores its Wrapped history before the library becomes available. An existing destination file is preserved as `mp3fy-wrapped.json.<uuid>.previous.json` before its first replacement. When local history already exists, changing destinations keeps that local history; use **Import Wrapped backup** to combine another history rather than expecting folder selection to merge it.
+
+The external file survives removal of the application or its internal profile, provided the backup folder itself is kept. This backup contains listening history, not MP3 files, selected library folders, or custom playlist definitions. After a fresh installation, music folders must be added again.
+
+## Library and playback
+
+**Folder** adds one folder and recursively scans its MP3s. **Add subfolders** selects a parent and imports each immediate music-containing child as a separate library folder, including music nested below each child. Empty/non-music folders and already-added folders are skipped. Loose MP3s directly in that parent are not imported by this bulk action; use **Folder** for those.
+
+Songs show title/artist, album, all-time qualified play count, and duration. In a folder whose songs all share one known album, **#** shows embedded album track numbers. Mixed-album folders instead show row numbers from 1 through N in the displayed order. Hovering a row replaces its number with Play; the current song shows playing/paused bars.
+
+Folder lists default to title ascending. Click **Title** or **Album** to cycle ascending, descending, and original order. **#** offers the same cycle only when every song shares the same nonempty album tag; track numbers sort numerically. Sort choices are remembered per folder/playlist. Returning a custom playlist to original order preserves its saved manual order.
+
+Selecting a song builds the queue from the displayed list, including the current search filter: selected song first, then songs below it, then earlier songs wrapped to the end. Sorting a view alone does not change an existing queue until a song is selected from that view.
+
+The bottom player's **Playback order** icon cycles through as-listed, filename, title, artist, and shuffle. Its tooltip describes the modes. **As listed** restores the source order captured at playback start. Browsing another folder does not change the current playback source. Repeat-all and repeat-one use distinct icons.
+
+Drag upcoming queue rows by their grip to reorder, or remove them with the cross. The current song stays pinned. Keyboard users can focus a movable row and use Alt+Up/Down within the same side of the current song. Last song, queue, source, and position survive restart; restoration does not autoplay.
+
+Synced lyrics follow playback and support clicking a line to seek. Lyrics are fetched from LRCLIB on demand. Music files are never rewritten or moved by library, playlist, queue, or Wrapped operations.
+
+## Wrapped and Android imports
+
+Wrapped shows total listening duration, play/song/artist counts, the top artist's listening share, and top-five songs, artists, albums, playlists/folders, and best days. Songs rank by qualified plays; artists, albums, collections, and best days rank by listening time. Percentages use all listening time in the selected period, not only the five visible entries. Displayed calendar dates use **DD MM YYYY**.
+
+A play qualifies after 30 seconds of listening. Seeking and paused time do not count as listening time. The day/week/month/year tabs show the current calendar period; all-time includes the retained history. Older period data remains stored for backups and reporting even when no historical-period navigation is shown in the desktop UI.
+
+Android v1 JSON imports preserve the all-time, daily, weekly, monthly, and yearly data available in the backup. Exact/unambiguous local song matches combine with desktop song identities; uncertain matches remain separate rather than being assigned to the wrong file or folder. Album tags and containing library folders can enrich legacy rankings. Historical playlist sources cannot be inferred from a song's folder or current playlist membership.
+
+Original Android snapshots, including unrecognized fields, are retained in SQLite and desktop exports. Reimporting the same snapshot does not count it twice; later cumulative exports from the same phone add only previously unseen counters. Unknown format versions are rejected before saving. Legacy Android backups may have full dated totals but only recent per-song daily detail. That missing daily detail is not invented. A missing month can be recovered from broader aggregates only when the arithmetic reconciles exactly.
+
+## Storage and startup behavior
+
+On Ubuntu, the normal profile is `~/.config/mp3fy/`, or the equivalent location under `XDG_CONFIG_HOME`:
+
+| File | Purpose |
+| --- | --- |
+| `mp3fy-desktop-state.json` | Library references, cached metadata, playlists, playback, and sort choices |
+| `mp3fy-wrapped.db` | Live Wrapped history, imported period aggregates, and original Android snapshots |
+| `mp3fy-backup-settings.json` | Remembered external backup folder and last saved time |
+| `mp3fy-desktop-state.json.pre-sqlite.json` | Original state preserved by the first SQLite migration, when present |
+
+Other platforms use Electron's per-user application-data directory. Internal state is outside the repository/build directory and survives rebuilding. The external `mp3fy-wrapped.json` is the portable history backup; keep its folder independently of the app and profile.
+
+Startup displays the cached library while metadata refreshes in small batches. Visible tracks load resized artwork up to 384 pixels, rather than loading every original cover at launch. On Linux with the NVIDIA driver loaded, software rendering avoids the reproduced ANGLE/OpenGL GPU crashes. Launching the same profile twice focuses the existing instance.
+
+## Ubuntu packaging and updates
+
+From `desktop/`, with a supported Node runtime and Debian packaging tools:
 
 ```sh
 sudo apt install fakeroot dpkg
 npm ci
-npm test
 npm run typecheck
+npm test
 npm run make:ubuntu
 ```
 
-The x86-64 installer is written to `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`. A ZIP of the packaged application is also written under `out/make/zip/linux/x64/`. Use the `.deb` for normal installation: it registers the application menu entry and installs Electron's sandbox helper with the required permissions.
+The x86-64 installer is `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`; a ZIP is also created under `out/make/zip/linux/x64/`. The package version comes from `desktop/package.json`, independently of Android's `app.json`.
+
+For the current desktop package version, install with:
 
 ```sh
 sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.2_amd64.deb
 mp3fy-desktop
 ```
 
-Launch **mp3fy** from the application menu or run `mp3fy-desktop`. The installed package uses the same renderer and CSS as Windows, with Ubuntu's native window frame and file dialogs. No separate Linux UI is maintained. State normally lives under `~/.config/mp3fy/` (or under `XDG_CONFIG_HOME` when configured). Library settings and playback use `mp3fy-desktop-state.json`; Wrapped history uses `mp3fy-wrapped.db`. The first SQLite migration preserves the original JSON as `mp3fy-desktop-state.json.pre-sqlite.json`. These files are outside the application build directory and survive rebuilds.
+The `.deb` registers **mp3fy** in the application menu and installs the sandbox helper with its required permissions. A ZIP or `npm start` does not perform that system installation.
 
-Android v1 Wrapped imports preserve all-time, daily, weekly, monthly, and yearly data that the backup contains. Songs are matched conservatively to local files; ambiguous identities remain separate. Original Android snapshots are retained in SQLite and desktop exports, duplicate snapshots are ignored, and later cumulative exports from the same phone add only previously unseen counters. Unknown backup versions are rejected before saving. Older dates with only aggregate totals remain usable without inventing per-song daily records.
+Source changes do not automatically update an installed app. Save a Wrapped backup, close existing mp3fy instances, rebuild with `npm run make:ubuntu`, and install the resulting `.deb`. If rebuilding the same package version, explicitly reinstall it:
 
-On first launch, selecting a permanent Wrapped backup folder is required before using the library. Save updates `mp3fy-wrapped.json` in that same folder without another file dialog; listening changes are also saved automatically after 60 seconds and on normal exit. The backup location and last saved time are shown in Wrapped. A fresh installation can restore an existing valid backup when selecting its folder. An existing file is preserved as a `.previous.json` copy before first replacement, and failed writes leave the previous backup intact.
+```sh
+sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.2_amd64.deb
+```
 
-Startup displays the cached library while metadata refreshes in batches. Artwork loads for visible tracks as 384-pixel thumbnails. On Linux with the NVIDIA driver loaded, the app uses software rendering to avoid the reproduced ANGLE/OpenGL GPU watchdog crashes. Launching the same profile again focuses the existing window.
+Do not assume an older checked-in installer includes current source changes. During development, renderer edits usually reload automatically; restart `npm start` after main/preload or storage changes so the updated processes are actually running.
 
-For other Linux architectures, build on the target architecture with `npm run make -- --platform=linux --arch=arm64`, for example. Only the x86-64 Ubuntu build is validated for this release.
+For Linux ARM64, build on the target architecture with `npm run make -- --platform=linux --arch=arm64`. This configuration is not a claim of platform validation.
 
-## Other targets and checks
+## Other targets and validation
 
 ```sh
 npm run typecheck
@@ -61,18 +120,21 @@ npm run package
 npm run make
 ```
 
-`make` selects the host platform's makers: Squirrel on Windows, Debian/ZIP on Linux, and DMG/ZIP on macOS. Build installers from a committed source state. Run the root Android TypeScript and host regression checks before a release, as described in `DESKTOP_APP_PLAN.md`.
+`package` creates an unpacked application; `make` creates the host platform's installers: Squirrel on Windows, Debian/ZIP on Linux, and DMG/ZIP on macOS. Build from committed source. For a release, also follow the root [agent/release instructions](../AGENTS.md) and the checks described in [DESKTOP_APP_PLAN.md](DESKTOP_APP_PLAN.md).
 
-Before considering a desktop release fully tested, exercise a real MP3 library: folder selection and restart, metadata/artwork, playback and seeking, queue controls, playlists, lyrics, Wrapped backups, and OS media keys. Automated tests do not establish audible output or hardware media-key behavior.
-
-## Playback restoration regression
-
-With Node 22.12+ and a graphical desktop session, run `npm run test:restore` from `desktop/`. This launches Electron with isolated temporary profiles and a generated silent MP3 fixture. It checks restoration with and without a cached library, background refresh, saved position, a normal window close/reopen, retained Wrapped history, and clearing the player when its folder is explicitly removed. It never uses your real library or app-data directory.
-
-To run the same regression against a production package, build with `npm run package`, then run:
+With Node 22.12+ and a graphical session, run:
 
 ```sh
-MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:restore
+npm run test:e2e
 ```
 
-Run `npm run test:e2e` for both restoration and sorting/queue regressions. These also cover track-number eligibility, ascending/descending lists, queue wrapping, player order overrides across folder navigation, and persistence across a cold restart. The same `MP3FY_TEST_APP` variable selects a packaged executable for the full suite.
+The integration suite covers cold playback restoration, sorting/queue persistence, artwork loading and scrolling, single-instance behavior, Wrapped metrics and imported period aggregates, required backup setup, repeated saves, and final saves on exit. Tests use isolated temporary profiles and generated MP3 fixtures, not the real user profile. `npm run test:restore` runs only the playback-restoration subset.
+
+To test a production package instead of the development launcher:
+
+```sh
+npm run package
+MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:e2e
+```
+
+Before declaring a platform release fully tested, also exercise audible playback, folder selection, playlist editing, seeking, lyrics, external backup failure/recovery, and OS media keys. Automated tests alone do not establish hardware/media-key behavior.

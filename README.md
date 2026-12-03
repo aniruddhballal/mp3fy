@@ -1,12 +1,31 @@
 # mp3fy
 
-`mp3fy` is an Android-only local MP3 player. The user selects folders from phone or SD-card storage, and `mp3fy` scans those folders for existing `.mp3` files and plays them locally. Selected folders and MP3 files remain read-only; playlists, listening history, and playback state are stored separately.
+`mp3fy` is a local MP3 player with an Android app and a separate Electron desktop companion targeting Windows, Ubuntu/Linux, and macOS. Both apps play existing music from folders selected by the user. Music files remain read-only; playlists, listening history, playback state, caches, and user-selected backup files are stored separately.
 
-The app will not download music, create MP3 files, identify songs, or access storage without the user's explicit folder selection. It does not modify the user's files.
+The Android app lives under `src/`; the desktop app lives under `desktop/`. They share the monochrome visual style, but have separate builds, storage, and some different features. The latest desktop packaging and integration checks were run on Ubuntu x86-64; that does not establish Windows or macOS validation.
 
-## Current status
+The app will not download music, create MP3 files, identify songs, or access storage without the user's explicit folder selection. It does not modify the user's MP3 files. Wrapped backups are written only to the backup folder the user selects.
 
-For the desktop app, run `npm start` from this repository or its `desktop/` directory. The launcher handles the required Node runtime automatically; see [desktop/README.md](desktop/README.md). To start the Android Expo development server, use `npm run start:mobile`.
+## Desktop quick start
+
+From a fresh clone, install the desktop dependencies and start the app:
+
+```sh
+npm --prefix desktop ci
+npm start
+```
+
+`npm start` works from the repository root or `desktop/`. The launcher automatically uses a cached Node 22 runtime when the system Node is too old; the first download requires internet. Android development uses `npm run start:mobile` instead.
+
+Before using the desktop library, choose a permanent Wrapped backup folder. The app remembers it and updates the same `mp3fy-wrapped.json` through **Save Backup**, automatic saves after 60 seconds of history changes, and normal exit. A fresh installation can restore an existing backup by choosing its folder.
+
+Desktop includes bulk subfolder import, title/album sorting, queues built from the displayed song order, drag-to-reorder upcoming tracks, lyrics, all-time play counts in song rows, and last-song/position restoration without autoplay. Wrapped shows listening duration, percentages, and top-five songs, artists, albums, playlists/folders, and best days. It can merge Android v1 history while preserving older totals and period rankings. Daily song detail absent from an old backup is not invented.
+
+Desktop history now uses SQLite outside the build directory. Rebuilding does not remove it. Installed desktop apps need a rebuilt and reinstalled package to receive source changes; `npm start` runs the checkout. See [the desktop guide](desktop/README.md) for storage, backup/reinstall behavior, platform packaging, and tests.
+
+## Android app
+
+The sections below describe Android unless explicitly marked otherwise. Android release identity comes from `app.json`, independently of the desktop package version.
 
 The current source includes Android folder selection, recursive MP3 discovery, persistent selected folders, custom playlists, search, local playback, seeking, previous/next controls, four playback orders, repeat-all, repeat-one, an editable playing queue, embedded album artwork, ID3 title/artist/album/track metadata, on-demand LRCLIB lyrics with time-synced display, background controls, and loading feedback during folder operations. It restores the last song, playback source, playback position, and queue after reopening, showing the folders home screen with the mini player at the bottom, ready to continue when the user presses Play. A queue stays within the folder or custom playlist from which playback started. mp3fy Wrapped shows listening time and top artists and songs for a day, week, month, year, or all time, including retained historical periods.
 
@@ -16,7 +35,7 @@ Songs in a folder are listed alphabetically by title. Each row shows the embedde
 
 ## Source layout
 
-Application code lives under `src/`; the repository root contains project configuration, documentation, assets, tests, and the checked-in APK. Feature logic is grouped under `src/features`, reusable services under `src/services`, screens under `src/screens`, shared UI under `src/components`, and shared domain types under `src/types`.
+Android application code lives under `src/`; `desktop/` contains the separate Electron app, its dependencies, configuration, and tests. The repository root contains Android project configuration, shared documentation/assets, Android host tests under `tests/`, and the checked-in APK. Feature logic is grouped under `src/features`, reusable services under `src/services`, screens under `src/screens`, shared UI under `src/components`, and shared domain types under `src/types`.
 
 ## Agent and release workflow
 
@@ -50,7 +69,7 @@ Wrapped records actual listening time while a track advances. A play counts once
 
 Each song is identified by a SHA-256 hash of its normalized MP3 filename, so copies with the same filename in different folders contribute to one Wrapped history. File URIs are still used to play the selected copy. Existing URI-based Wrapped histories are merged by filename when the database is upgraded. Renaming a file creates a new song identity. Artist and title come from ID3 tags when available, with filename-derived metadata as a fallback. Wrapped stores and credits the lead artist before `/`, `;`, or a `feat.`/`ft.`/`featuring` suffix. The player still shows the full credit from the MP3 tag. Existing Wrapped histories are corrected when upgraded. Wrapped displays the top five artists by listening time and the top five songs by counted plays for day, week, month, year, and all time. Earlier periods remain browsable when their rankings have been retained. The summary card shows the earliest recorded listening day; if older daily detail is gone, it can show the earliest retained month. For October 2026 history without a daily record, it uses 24 October 2026, when Wrapped first shipped, as a fallback. Each annual report also shows that year's longest listening day and biggest month.
 
-Stats are stored locally in SQLite as per-track totals rather than a growing log of every playback event. New day, week, month, and year rankings are retained for historical browsing, alongside all-time totals. Older releases discarded some past daily and monthly rankings, so those details cannot be recovered from aggregate totals alone. One small total per day and month is also retained for annual milestones. These records do not modify MP3 files.
+Stats are stored locally in SQLite as per-track totals rather than a growing log of every playback event. Current Android code retains day, week, month, and year rankings indefinitely, alongside all-time totals; it has no date-based expiry. Older releases discarded some past daily and monthly detail. Surviving totals and broader rankings remain useful, but missing per-song daily records cannot reliably be reconstructed. The desktop importer preserves these legacy aggregates and can recover a missing monthly ranking only when the remaining aggregates reconcile exactly. One small total per day and month is also retained for annual milestones. These records do not modify MP3 files.
 
 Wrapped requires one backup folder before the app can be used. It keeps a single `mp3fy-wrapped.json` in that folder; the file survives uninstalling the app. On a fresh install, select the same folder and mp3fy automatically imports the existing JSON before playback can begin. New listening is then written back to that same file automatically, within about a minute and when the app goes to the background. The **Save Backup** button records current listening, saves a fresh snapshot, and reads the file back to verify it; the displayed time is the snapshot time. A first-time folder remains empty until Wrapped history is recorded or a manual backup is saved. The internal SQLite database is the live working store while the app is installed; the required JSON is its portable reinstall backup.
 
@@ -80,14 +99,11 @@ The app supports multiple selected folders. If selected folders overlap, the int
 
 ## Technology
 
-- Expo
-- React Native
-- TypeScript
-- Android Storage Access Framework
-- `expo-file-system`
-- `expo-audio`
+- Android: Expo, React Native, Android Storage Access Framework, `expo-file-system`, `expo-audio`, and `expo-sqlite`.
+- Desktop: Electron, React, Vite, `music-metadata`, and SQLite through Electron’s Node runtime.
+- Both applications use TypeScript.
 
-## Getting started
+## Android build and development
 
 ### Prerequisites
 
@@ -164,7 +180,7 @@ npx expo run:android
 
 The first `npx expo run:android` also generates the native Android project when it is missing.
 
-## Playback regression checks
+## Android playback regression checks
 
 Run the TypeScript and JavaScript checks from the repository root:
 
@@ -188,7 +204,9 @@ These host tests do not verify a particular car's hardware or firmware. For Ucon
 
 ## Privacy and storage access
 
-The app uses Android's user-controlled folder picker so the user chooses exactly which directories `mp3fy` can read. It scans only those selected directory trees and plays only local files. It does not edit the MP3 files.
+Both apps read local MP3s from selected folders; Wrapped history stays local unless the user copies or shares a backup. Lyrics are requested from LRCLIB only when opened. Wrapped exports contain listening history, not the MP3 files or custom playlist definitions.
+
+The Android app uses Android's user-controlled folder picker so the user chooses exactly which directories `mp3fy` can read. It scans only those selected directory trees and plays only local files. It does not edit the MP3 files.
 
 ## Official reference
 
