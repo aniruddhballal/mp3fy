@@ -378,6 +378,12 @@ export function App() {
     setPendingRestoreTime(saved.currentTime);
   }, [stateReady, tracks]);
 
+  useEffect(() => window.mp3fyDesktop.onGlobalPlaybackShortcut((action) => {
+    if (action === 'toggle') togglePlayback();
+    if (action === 'next') playNext();
+    if (action === 'previous') playPrevious();
+  }));
+
   const handleLoadedMetadata = () => {
     if (pendingRestoreTime === null || !audioRef.current) return;
     audioRef.current.currentTime = pendingRestoreTime;

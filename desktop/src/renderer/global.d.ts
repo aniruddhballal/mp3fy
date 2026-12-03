@@ -15,6 +15,7 @@ declare global {
       importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
       getPathForFile: (file: File) => string;
       fetchLyrics: (query: LyricsQuery) => Promise<LyricsResult>;
+      onGlobalPlaybackShortcut: (callback: (action: string) => void) => () => void;
     };
   }
 }

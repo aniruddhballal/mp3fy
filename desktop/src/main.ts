@@ -1,10 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadAppState, saveAppState } from './storage/appState';
+
+let mainWindow: BrowserWindow | null = null;
 
 const createWindow = () => {
   const window = new BrowserWindow({
@@ -19,6 +21,7 @@ const createWindow = () => {
       nodeIntegration: false,
     },
   });
+  mainWindow = window;
 
   window.once('ready-to-show', () => window.show());
 
@@ -27,6 +30,10 @@ const createWindow = () => {
   } else {
     void window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   }
+
+  window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null;
+  });
 };
 
 ipcMain.handle('library:choose-folder', async () => {
@@ -84,6 +91,9 @@ ipcMain.handle('lyrics:fetch', async (_event, query: unknown) => {
 
 app.whenReady().then(() => {
   createWindow();
+  globalShortcut.register('MediaPlayPause', () => mainWindow?.webContents.send('playback:shortcut', 'toggle'));
+  globalShortcut.register('MediaNextTrack', () => mainWindow?.webContents.send('playback:shortcut', 'next'));
+  globalShortcut.register('MediaPreviousTrack', () => mainWindow?.webContents.send('playback:shortcut', 'previous'));
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -93,6 +103,8 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;

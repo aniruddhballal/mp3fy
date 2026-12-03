@@ -14,4 +14,9 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   fetchLyrics: (query: LyricsQuery) => ipcRenderer.invoke('lyrics:fetch', query) as Promise<LyricsResult>,
+  onGlobalPlaybackShortcut: (callback: (action: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: string) => callback(action);
+    ipcRenderer.on('playback:shortcut', listener);
+    return () => ipcRenderer.removeListener('playback:shortcut', listener);
+  },
 });
