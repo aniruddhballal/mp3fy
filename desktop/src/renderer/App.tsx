@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
+import { movePlaylistTrack } from '../library/playlistModel';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
@@ -276,11 +277,29 @@ export function App() {
     persistState({ playlists: nextPlaylists });
   };
 
+  const renamePlaylist = () => {
+    if (!activePlaylist) return;
+    const name = window.prompt('Playlist name', activePlaylist.name);
+    if (!name?.trim()) return;
+    const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, name: name.trim() } : playlist);
+    setPlaylists(nextPlaylists);
+    persistState({ playlists: nextPlaylists });
+  };
+
   const updatePlaylistTracks = (trackPath: string, add: boolean) => {
     if (!activePlaylist) return;
     const nextPaths = add
       ? [...activePlaylist.trackPaths, trackPath]
       : activePlaylist.trackPaths.filter((path) => path !== trackPath);
+    const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, trackPaths: nextPaths } : playlist);
+    setPlaylists(nextPlaylists);
+    persistState({ playlists: nextPlaylists });
+  };
+
+  const moveTrackInPlaylist = (trackPath: string, offset: -1 | 1) => {
+    if (!activePlaylist) return;
+    const nextPaths = movePlaylistTrack(activePlaylist.trackPaths, trackPath, offset);
+    if (nextPaths.every((path, index) => path === activePlaylist.trackPaths[index])) return;
     const nextPlaylists = playlists.map((playlist) => playlist.id === activePlaylist.id ? { ...playlist, trackPaths: nextPaths } : playlist);
     setPlaylists(nextPlaylists);
     persistState({ playlists: nextPlaylists });
@@ -485,6 +504,7 @@ export function App() {
           {activePlaylist ? (
             <div className="playlist-actions">
               <button className="small-button" type="button" onClick={() => setAddingTracks((current) => !current)}>{addingTracks ? 'DONE' : 'ADD SONGS'}</button>
+              <button className="small-button" type="button" onClick={renamePlaylist}>RENAME</button>
               <button className="small-button danger" type="button" onClick={deletePlaylist}>DELETE</button>
             </div>
           ) : null}
@@ -518,7 +538,7 @@ export function App() {
                     <span className="play-hint">PLAY</span>
                   </button>
                   {activePlaylist && addingTracks ? <button className="playlist-track-action" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)}>{inPlaylist ? 'ADDED' : 'ADD'}</button> : null}
-                  {activePlaylist && !addingTracks ? <button className="playlist-track-action remove" type="button" onClick={() => updatePlaylistTracks(track.path, false)}>REMOVE</button> : null}
+                  {activePlaylist && !addingTracks ? <div className="playlist-track-actions"><button className="playlist-track-action" type="button" onClick={() => moveTrackInPlaylist(track.path, -1)} aria-label={`Move ${track.title} up`}>UP</button><button className="playlist-track-action" type="button" onClick={() => moveTrackInPlaylist(track.path, 1)} aria-label={`Move ${track.title} down`}>DOWN</button><button className="playlist-track-action remove" type="button" onClick={() => updatePlaylistTracks(track.path, false)}>REMOVE</button></div> : null}
                 </li>
               );
             })}

@@ -58,10 +58,17 @@ body {
 
 .header-actions,
 .playlist-actions,
+.playlist-track-actions,
 .player-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.playlist-track-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 button {
