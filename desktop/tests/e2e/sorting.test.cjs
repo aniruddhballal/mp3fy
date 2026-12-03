@@ -39,7 +39,11 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     for (const [title, album] of [['Foreign A', 'Z album'], ['Foreign B', 'A album'], ['Foreign Missing', '']]) {
       await writeFile(path.join(mixedFolder, `${title}.mp3`), taggedMp3(audio, { TIT2: title, TPE1: 'Other artist', TALB: album, TRCK: '1' }));
     }
-    await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [{ id: 'saved-selection', name: 'Saved selection', imageUri: null, trackPaths: [path.join(albumFolder, 'Alpha.mp3'), path.join(albumFolder, 'Beta.mp3')] }], playback: null, wrapped: { trackTotals: {}, dailySeconds: {}, dailyTrackTotals: {} } }));
+    const trackTotals = {
+      [path.join(albumFolder, 'Alpha.mp3')]: { title: 'Alpha', artist: 'Zulu', plays: 7, listeningSeconds: 210 },
+      [path.join(albumFolder, 'Beta.mp3')]: { title: 'Beta', artist: 'Beta', plays: 2, listeningSeconds: 60 },
+    };
+    await writeFile(stateFile, JSON.stringify({ selectedFolderPath: albumFolder, selectedFolderPaths: [albumFolder, mixedFolder], cachedTracks: [], playlists: [{ id: 'saved-selection', name: 'Saved selection', imageUri: null, trackPaths: [path.join(albumFolder, 'Alpha.mp3'), path.join(albumFolder, 'Beta.mp3')] }], playback: null, wrapped: { trackTotals, dailySeconds: {}, dailyTrackTotals: {} } }));
     running = await launch(profile);
     await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     const state = async () => JSON.parse(await readFile(stateFile, 'utf8'));
@@ -130,14 +134,22 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await running.call('CSS.forcePseudoState', { nodeId: firstRow.result.nodeId, forcedPseudoClasses: ['hover'] });
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .track-number')).opacity`), '0');
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-leading .play-hint')).opacity`), '1');
+    await until(() => evaluate(`getComputedStyle(document.querySelector('.track-row .track-plays')).color==='rgb(255, 255, 255)'`), 'play count hover contrast');
     await running.call('CSS.forcePseudoState', { nodeId: firstRow.result.nodeId, forcedPseudoClasses: [] });
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-row .track-plays')].map(span=>span.textContent)`), ['7', '2', '0', '0']);
+    assert.equal(await evaluate(`document.querySelector('.track-row .track-album').nextElementSibling.className`), 'track-plays');
+    assert.equal(await evaluate(`document.querySelector('.track-row .track-plays').nextElementSibling.className`), 'track-duration');
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.track-row .track-plays')).textAlign`), 'center');
+    const playSpacing = await evaluate(`(()=>{const row=document.querySelector('.track-row'),album=row.querySelector('.track-album'),plays=row.querySelector('.track-plays').getBoundingClientRect(),time=row.querySelector('.track-duration').getBoundingClientRect();const start=album.getBoundingClientRect().left+parseFloat(getComputedStyle(album).paddingLeft);const middle=plays.left+plays.width/2;return {left:middle-start,right:time.left+time.width/2-middle}})()`);
+    assert.ok(Math.abs(playSpacing.left-playSpacing.right)<8, 'Plays should sit between Album and Time rather than beside Time');
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-leading .track-number')].map(span=>span.textContent)`), ['10', '2', '3', '1']);
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="trackNumber"]').disabled`), false);
     await header('title');
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
     await header('title');
     await expectRows(['Gamma', 'Delta', 'Beta', 'Alpha']);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.track-row .track-plays')].map(span=>span.textContent)`), ['0', '0', '2', '7']);
     await header('title');
     await expectRows(['Alpha', 'Beta', 'Delta', 'Gamma']);
     assert.equal(await evaluate(`document.querySelector('[data-sort-field="title"]').dataset.sortDirection`), 'none');
@@ -147,6 +159,22 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     await expectQueue(['Beta', 'Alpha', 'Gamma', 'Delta']);
     await until(() => evaluate(`!document.querySelector('audio').paused`), 'selected song playback');
     await evaluate(`document.querySelector('audio').currentTime=2`);
+    await evaluate(`document.querySelector('[aria-label="Pause"]').click()`);
+    await until(() => evaluate(`document.querySelector('audio').paused`), 'freeze progress for style checks');
+    const progressNode = await running.call('DOM.querySelector', { nodeId: documentNode.result.root.nodeId, selector: '[aria-label="Song progress"]' });
+    const progressColors = () => evaluate(`(()=>{const input=document.querySelector('[aria-label="Song progress"]');return {appearance:getComputedStyle(input).appearance,background:getComputedStyle(input).backgroundColor,track:getComputedStyle(input,'::-webkit-slider-runnable-track').backgroundImage,thumb:getComputedStyle(input,'::-webkit-slider-thumb').backgroundColor}})()`);
+    const normalProgress = await progressColors();
+    assert.equal(normalProgress.appearance, 'none');
+    await running.call('CSS.forcePseudoState', { nodeId: progressNode.result.nodeId, forcedPseudoClasses: ['hover'] });
+    assert.deepEqual(await progressColors(), normalProgress);
+    await running.call('CSS.forcePseudoState', { nodeId: progressNode.result.nodeId, forcedPseudoClasses: ['hover', 'active'] });
+    assert.deepEqual(await progressColors(), normalProgress);
+    await running.call('CSS.forcePseudoState', { nodeId: progressNode.result.nodeId, forcedPseudoClasses: [] });
+    const seekPosition = await evaluate(`(()=>{const rect=document.querySelector('[aria-label="Song progress"]').getBoundingClientRect();return {x:rect.left+rect.width*0.4,y:rect.top+rect.height/2}})()`);
+    await running.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...seekPosition, button: 'left', clickCount: 1 });
+    await running.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...seekPosition, button: 'left', clickCount: 1 });
+    await until(() => evaluate(`parseFloat(document.querySelector('[aria-label="Song progress"]').style.getPropertyValue('--playback-progress'))>30`), 'custom progress fill follows seek');
+    await evaluate(`document.querySelector('[aria-label="Play"]').click()`);
     await evaluate(`document.querySelector('.player-bar-actions [aria-label="Open queue"]').click()`);
     await until(() => evaluate(`document.querySelectorAll('.queue-row').length===4`), 'visible queue');
     assert.ok(await evaluate(`Math.abs(document.querySelector('.context-rail').getBoundingClientRect().top-document.querySelector('.content-view').getBoundingClientRect().top)<1`));
@@ -212,6 +240,7 @@ test('folder sorts drive wrapped queues, player overrides retain their source, a
     running = await launch(profile);
     await running.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     await until(() => evaluate(`document.querySelector('.now-playing-title')?.textContent==='Beta'`), 'restored queue current song');
+    assert.equal((await state()).wrapped.trackTotals[path.join(albumFolder, 'Alpha.mp3')].plays, 7);
     assert.equal(await evaluate(`document.querySelector('.playback-order-toggle').dataset.playbackOrder`), 'artist');
     assert.ok((await evaluate(`document.querySelector('.playback-order-toggle').title`)).startsWith('Artist'));
     assert.equal(await evaluate(`document.querySelector('.playback-order-toggle').innerText`), '');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
@@ -107,6 +107,7 @@ export function App() {
   const filteredTracks = filterTracks(sortTracks(tracksToRender, listSort), searchQuery);
   const pageTitle = showHome ? 'Your library' : showWrapped ? 'Wrapped' : activePlaylist?.name ?? (activeFolderPath ? folderDisplayName(activeFolderPath) : 'Your library');
   const pageArtwork = showHome || showWrapped ? null : activePlaylist?.imageUri ?? (activeFolderPath ? folderArtwork[activeFolderPath] : null);
+  const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
   const wrappedDays = wrappedPeriod === 'all' ? [] : wrappedPeriodDays(wrappedState, wrappedPeriod, localDayKey());
   const wrappedViewState = wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedDays);
   const wrappedTotalSeconds = totalWrappedSeconds(wrappedViewState);
@@ -724,6 +725,7 @@ export function App() {
             <span aria-hidden="true" />
             <SortHeader field="title" label="song title" text="TITLE" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'title', originalListSort))} />
             <span className="track-album"><SortHeader field="album" label="album title" text="ALBUM" sort={listSort} onSort={() => changeListSort(nextHeaderSort(listSort, 'album', originalListSort))} /></span>
+            <span className="track-plays" title="All-time plays, counted after 30 seconds of listening">PLAYS</span>
             <span className="track-duration" aria-hidden="true">TIME</span>
           </div>
           <ul className="track-list">
@@ -731,6 +733,7 @@ export function App() {
               const inPlaylist = Boolean(activePlaylist?.trackPaths.includes(track.path));
               const rowNumber = trackNumberSortAvailable ? track.trackNumber || '—' : String(index + 1);
               const rowNumberLabel = trackNumberSortAvailable ? (track.trackNumber ? `Album track ${track.trackNumber}` : 'Album track number unavailable') : `Row ${index + 1}`;
+              const playCount = wrappedState.trackTotals[track.path]?.plays ?? 0;
               return (
                 <li className="track-entry" key={track.path}>
                   <button
@@ -750,6 +753,7 @@ export function App() {
                       <span className="track-secondary" title={track.artist}>{track.artist || 'Unknown artist'}</span>
                     </span>
                     <span className="track-album" title={track.album}>{track.album || '—'}</span>
+                    <span className="track-plays" aria-label={`${playCount} ${playCount === 1 ? 'play' : 'plays'}`} title="All-time plays">{playCount.toLocaleString()}</span>
                     <span className="track-duration" aria-label={`Duration ${trackDurationLabel(track.durationSeconds)}`}>{trackDurationLabel(track.durationSeconds)}</span>
                   </button>
                   {activePlaylist && addingTracks ? <button className="icon-button" type="button" onClick={() => updatePlaylistTracks(track.path, !inPlaylist)} aria-label={inPlaylist ? `Remove ${track.title} from playlist` : `Add ${track.title} to playlist`} title={inPlaylist ? 'Added' : 'Add to playlist'}><Icon name={inPlaylist ? 'check' : 'add'} /></button> : null}
@@ -838,7 +842,7 @@ export function App() {
           </div>
           <div className="player-progress">
             <span>{formatTime(currentTrack ? currentTime : 0)}</span>
-            <input type="range" min="0" max={currentTrack ? duration || 0 : 0} step="0.1" value={currentTrack ? Math.min(currentTime, duration || currentTime) : 0} onChange={(event) => seekTo(Number(event.target.value))} disabled={!currentTrack || !duration} aria-label="Song progress" />
+            <input type="range" min="0" max={currentTrack ? duration || 0 : 0} step="0.1" value={currentTrack ? Math.min(currentTime, duration || currentTime) : 0} style={{ '--playback-progress': `${playbackProgress}%` } as CSSProperties} onChange={(event) => seekTo(Number(event.target.value))} disabled={!currentTrack || !duration} aria-label="Song progress" />
             <span>{formatTime(currentTrack ? duration : 0)}</span>
           </div>
           <audio
