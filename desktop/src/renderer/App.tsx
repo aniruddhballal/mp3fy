@@ -133,8 +133,6 @@ export function App() {
     const nextTracks = [...new Map((append ? [...tracks, ...result.tracks] : result.tracks).map((track) => [track.path, track])).values()];
     setFolderPaths(uniqueFolderPaths);
     setTracks(nextTracks);
-    setCurrentTrack(null);
-    setIsPlaying(false);
     persistState({ selectedFolderPath: uniqueFolderPaths[0] ?? null, selectedFolderPaths: uniqueFolderPaths, cachedTracks: nextTracks.map(withoutArtwork) });
     void desktop.loadFolderArtwork(result.folderPath)
       .then((artwork) => setFolderArtwork((current) => ({ ...current, [result.folderPath]: artwork })))
@@ -426,7 +424,9 @@ export function App() {
   };
 
   useEffect(() => {
+    let cancelled = false;
     void desktop.getState().then((state) => {
+      if (cancelled) return;
       appState.current = state;
       setPlaylists(state.playlists);
       setWrappedState(state.wrapped);
@@ -436,30 +436,43 @@ export function App() {
         setFolderPaths(savedFolderPaths);
         setTracks(state.cachedTracks);
         void Promise.all(savedFolderPaths.map(async (folder) => [folder, await desktop.loadFolderArtwork(folder)] as const))
-          .then((artwork) => setFolderArtwork(Object.fromEntries(artwork)))
+          .then((artwork) => { if (!cancelled) setFolderArtwork(Object.fromEntries(artwork)); })
           .catch(() => undefined);
         void Promise.all(savedFolderPaths.map((folder) => desktop.scanFolder(folder)))
-          .then((results) => applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap((result) => result.tracks) }, false, savedFolderPaths))
-          .catch(() => setError('One or more saved folders are no longer available.'));
+          .then((results) => { if (!cancelled) applyScan({ folderPath: savedFolderPaths[0], tracks: results.flatMap((result) => result.tracks) }, false, savedFolderPaths); })
+          .catch(() => { if (!cancelled) setError('One or more saved folders are no longer available.'); });
         return;
       }
 
       const legacyFolderPath = window.localStorage.getItem('mp3fy.desktop.folderPath');
       if (legacyFolderPath) {
-        void desktop.scanFolder(legacyFolderPath).then(applyScan).catch(() => undefined);
+        void desktop.scanFolder(legacyFolderPath).then((result) => { if (!cancelled) applyScan(result); }).catch(() => undefined);
       }
-    }).catch(() => setStateReady(true));
+    }).catch(() => { if (!cancelled) setStateReady(true); });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    if (!currentTrack) return;
+    // Refresh artwork/tags without replacing the audio source or its position.
+    setCurrentTrack((current) => current ? tracks.find((track) => track.path === current.path) ?? current : null);
+  }, [tracks]);
+
+  const currentTrackPath = currentTrack?.path;
+  useEffect(() => {
     setLyrics(null);
     setShowLyrics(false);
     setCurrentTime(0);
-    if (wrappedSession.current?.path !== currentTrack.path) {
-      wrappedSession.current = { path: currentTrack.path, seconds: 0, lastAudioTime: 0, countedPlay: false };
+    if (!currentTrackPath) {
+      setDuration(0);
+      setIsPlaying(false);
+      setPendingRestoreTime(null);
+      wrappedSession.current = null;
+      return;
     }
-  }, [currentTrack]);
+    if (wrappedSession.current?.path !== currentTrackPath) {
+      wrappedSession.current = { path: currentTrackPath, seconds: 0, lastAudioTime: 0, countedPlay: false };
+    }
+  }, [currentTrackPath]);
 
   useEffect(() => {
     if (!stateReady || restoredPlayback.current || !tracks.length) return;
@@ -491,8 +504,11 @@ export function App() {
 
   const handleLoadedMetadata = () => {
     if (pendingRestoreTime === null || !audioRef.current) return;
-    audioRef.current.currentTime = pendingRestoreTime;
-    setCurrentTime(pendingRestoreTime);
+    const audio = audioRef.current;
+    const restoreTime = Number.isFinite(audio.duration) ? Math.min(pendingRestoreTime, audio.duration) : pendingRestoreTime;
+    audio.currentTime = restoreTime;
+    setCurrentTime(restoreTime);
+    if (wrappedSession.current) wrappedSession.current.lastAudioTime = restoreTime;
     setPendingRestoreTime(null);
   };
 
@@ -783,16 +799,16 @@ export function App() {
             <button className="control-button icon-control" type="button" onClick={playNext} disabled={!visibleTracks.length} aria-label="Next track" title="Next track"><Icon name="next" /></button>
           </div>
           <div className="player-progress">
-            <span>{formatTime(currentTime)}</span>
-            <input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={(event) => seekTo(Number(event.target.value))} disabled={!duration} aria-label="Song progress" />
-            <span>{formatTime(duration)}</span>
+            <span>{formatTime(currentTrack ? currentTime : 0)}</span>
+            <input type="range" min="0" max={currentTrack ? duration || 0 : 0} step="0.1" value={currentTrack ? Math.min(currentTime, duration || currentTime) : 0} onChange={(event) => seekTo(Number(event.target.value))} disabled={!currentTrack || !duration} aria-label="Song progress" />
+            <span>{formatTime(currentTrack ? duration : 0)}</span>
           </div>
           <audio
             className="audio-engine"
             ref={audioRef}
             src={currentTrack?.uri}
             onLoadedMetadata={handleLoadedMetadata}
-            onDurationChange={() => setDuration(Number.isFinite(audioRef.current?.duration) ? audioRef.current?.duration ?? 0 : 0)}
+            onDurationChange={() => setDuration(currentTrack && Number.isFinite(audioRef.current?.duration) ? audioRef.current?.duration ?? 0 : 0)}
             onTimeUpdate={handleTimeUpdate}
             onPlay={() => setIsPlaying(true)}
             onPause={() => { setIsPlaying(false); if (currentTrack && audioRef.current) savePlayback(currentTrack, audioRef.current.currentTime); }}

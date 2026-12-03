@@ -52,3 +52,13 @@ npm run make
 `make` selects the host platform's makers: Squirrel on Windows, Debian/ZIP on Linux, and DMG/ZIP on macOS. Build installers from a committed source state. Run the root Android TypeScript and host regression checks before a release, as described in `DESKTOP_APP_PLAN.md`.
 
 Before considering a desktop release fully tested, exercise a real MP3 library: folder selection and restart, metadata/artwork, playback and seeking, queue controls, playlists, lyrics, Wrapped backups, and OS media keys. Automated tests do not establish audible output or hardware media-key behavior.
+
+## Playback restoration regression
+
+With Node 22.12+ and a graphical desktop session, run `npm run test:restore` from `desktop/`. This launches Electron with isolated temporary profiles and a generated silent MP3 fixture. It checks restoration with and without a cached library, background refresh, saved position, a normal window close/reopen, retained Wrapped history, and clearing the player when its folder is explicitly removed. It never uses your real library or app-data directory.
+
+To run the same regression against a production package, build with `npm run package`, then run:
+
+```sh
+MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:restore
+```

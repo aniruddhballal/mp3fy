@@ -12,7 +12,8 @@
     "make": "electron-forge make",
     "make:ubuntu": "electron-forge make --platform=linux --arch=x64",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:restore": "node --test tests/e2e/playbackRestore.test.cjs"
   },
   "engines": {
     "node": ">=22.12.0"
