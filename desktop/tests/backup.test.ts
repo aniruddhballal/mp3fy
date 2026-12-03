@@ -12,7 +12,7 @@ const state: DesktopWrappedState = {
 
 test('desktop Wrapped backup round-trips its listening state', () => {
   const restored = parseWrappedBackup(exportWrappedBackup(state, '2026-12-03T10:00:00.000Z'));
-  assert.deepEqual(restored, state);
+  assert.deepEqual(restored, { ...state, dailyTrackTotals: {} });
 });
 
 test('desktop Wrapped backup imports Android v1 totals', () => {
@@ -31,6 +31,7 @@ test('desktop Wrapped backup imports Android v1 totals', () => {
   assert.deepEqual(parseWrappedBackup(androidBackup), {
     trackTotals: { 'android-wrapped:song-key': { title: 'Song', artist: 'Artist', listeningSeconds: 60, plays: 2 } },
     dailySeconds: { '2026-12-03': 60 },
+    dailyTrackTotals: { '2026-12-03': { 'android-wrapped:song-key': { title: 'Song', artist: 'Artist', listeningSeconds: 60, plays: 1 } } },
   });
 });
 

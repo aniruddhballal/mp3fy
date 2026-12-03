@@ -3,7 +3,7 @@ import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult }
 import { filterTracks } from '../library/search';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
@@ -29,6 +29,11 @@ function playlistId() {
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '00:00';
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+function localDayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 export function App() {
@@ -58,6 +63,7 @@ export function App() {
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
   const [showWrapped, setShowWrapped] = useState(false);
   const [wrappedState, setWrappedState] = useState<DesktopWrappedState>(EMPTY_WRAPPED_STATE);
+  const [wrappedPeriod, setWrappedPeriod] = useState<WrappedPeriod>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -88,9 +94,11 @@ export function App() {
   const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
   const filteredTracks = filterTracks(tracksToRender, searchQuery);
-  const wrappedTotalSeconds = totalWrappedSeconds(wrappedState);
-  const wrappedTopTracks = topWrappedTracks(wrappedState);
-  const wrappedTopArtists = topWrappedArtists(wrappedState);
+  const wrappedDays = wrappedPeriod === 'all' ? [] : wrappedPeriodDays(wrappedState, wrappedPeriod, localDayKey());
+  const wrappedViewState = wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedDays);
+  const wrappedTotalSeconds = totalWrappedSeconds(wrappedViewState);
+  const wrappedTopTracks = topWrappedSongs(wrappedViewState);
+  const wrappedTopArtists = topWrappedArtists(wrappedViewState);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -511,11 +519,6 @@ export function App() {
     savePlayback(currentTrack, audio.currentTime);
   };
 
-  const localDayKey = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  };
-
   const exportWrapped = async () => {
     setBackupBusy(true);
     setBackupMessage('');
@@ -620,6 +623,7 @@ export function App() {
       ) : showWrapped ? (
         <section className="wrapped-panel">
           <p className="eyebrow">MP3FY WRAPPED</p>
+          <div className="wrapped-period-tabs">{(['all', 'day', 'week', 'month', 'year'] as WrappedPeriod[]).map((period) => <button className={wrappedPeriod === period ? 'wrapped-period active' : 'wrapped-period'} type="button" key={period} onClick={() => setWrappedPeriod(period)}>{period === 'all' ? 'ALL TIME' : period === 'day' ? 'TODAY' : `THIS ${period.toUpperCase()}`}</button>)}</div>
           <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
           <p className="wrapped-summary">Listening is counted while a track is audible. A play qualifies after 30 seconds.</p>
           <div className="wrapped-actions">
@@ -632,13 +636,13 @@ export function App() {
               <p className="now-playing-label">TOP TRACKS</p>
               {wrappedTopTracks.length ? (
                 <ol className="wrapped-list">
-                  {wrappedTopTracks.map((track) => <li key={track.path}><span>{track.title}<small>{track.artist || 'Unknown artist'}</small></span><strong>{Math.floor(track.listeningSeconds / 60)} min</strong></li>)}
+                  {wrappedTopTracks.map((track) => <li key={track.path}><span>{track.title}<small>{track.artist || 'Unknown artist'}</small></span><strong>{track.plays} plays</strong></li>)}
                 </ol>
               ) : <p className="empty-state">Play music to start building Wrapped.</p>}
             </div>
             <div className="wrapped-card">
               <p className="now-playing-label">BEST DAYS</p>
-              {Object.entries(wrappedState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
+              {Object.entries(wrappedViewState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{day}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
             </div>
             <div className="wrapped-card">
               <p className="now-playing-label">TOP ARTISTS</p>

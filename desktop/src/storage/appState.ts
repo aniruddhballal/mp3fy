@@ -40,6 +40,14 @@ function validPlaylist(value: unknown): value is DesktopPlaylist {
     && Array.isArray(playlist.trackPaths) && playlist.trackPaths.every((trackPath) => typeof trackPath === 'string');
 }
 
+function sanitizeWrappedTotals(value: unknown): DesktopWrappedState['trackTotals'] {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(Object.entries(value).filter(([, total]) => total && typeof total === 'object' && typeof (total as DesktopWrappedState['trackTotals'][string]).title === 'string').map(([trackPath, total]) => {
+    const item = total as DesktopWrappedState['trackTotals'][string];
+    return [trackPath, { title: item.title, artist: typeof item.artist === 'string' ? item.artist : '', listeningSeconds: typeof item.listeningSeconds === 'number' ? Math.max(0, item.listeningSeconds) : 0, plays: typeof item.plays === 'number' ? Math.max(0, item.plays) : 0 }];
+  }));
+}
+
 function parseState(value: unknown): DesktopAppState {
   if (!value || typeof value !== 'object') return { ...EMPTY_STATE };
   const state = value as Partial<DesktopAppState>;
@@ -51,6 +59,7 @@ function parseState(value: unknown): DesktopAppState {
   const wrapped = state.wrapped && typeof state.wrapped === 'object' ? state.wrapped as Partial<DesktopWrappedState> : null;
   const trackTotals = wrapped?.trackTotals && typeof wrapped.trackTotals === 'object' ? wrapped.trackTotals : {};
   const dailySeconds = wrapped?.dailySeconds && typeof wrapped.dailySeconds === 'object' ? wrapped.dailySeconds : {};
+  const dailyTrackTotals = wrapped?.dailyTrackTotals && typeof wrapped.dailyTrackTotals === 'object' ? wrapped.dailyTrackTotals : {};
   const mode: PlaybackMode = playbackRecord?.mode === 'title' || playbackRecord?.mode === 'shuffle' || playbackRecord?.mode === 'listed' ? playbackRecord.mode : 'folder';
   const repeatMode: RepeatMode = playbackRecord?.repeatMode === 'one' ? 'one' : 'all';
   return {
@@ -69,11 +78,9 @@ function parseState(value: unknown): DesktopAppState {
       }
       : null,
     wrapped: {
-      trackTotals: Object.fromEntries(Object.entries(trackTotals).filter(([, total]) => total && typeof total === 'object' && typeof (total as DesktopWrappedState['trackTotals'][string]).title === 'string').map(([path, total]) => {
-        const item = total as DesktopWrappedState['trackTotals'][string];
-        return [path, { title: item.title, artist: typeof item.artist === 'string' ? item.artist : '', listeningSeconds: typeof item.listeningSeconds === 'number' ? Math.max(0, item.listeningSeconds) : 0, plays: typeof item.plays === 'number' ? Math.max(0, item.plays) : 0 }];
-      })),
+      trackTotals: sanitizeWrappedTotals(trackTotals),
       dailySeconds: Object.fromEntries(Object.entries(dailySeconds).filter(([, seconds]) => typeof seconds === 'number').map(([day, seconds]) => [day, Math.max(0, seconds as number)])),
+      dailyTrackTotals: Object.fromEntries(Object.entries(dailyTrackTotals).filter(([day, totals]) => /^\d{4}-\d{2}-\d{2}$/.test(day)).map(([day, totals]) => [day, sanitizeWrappedTotals(totals)])),
     },
   };
 }

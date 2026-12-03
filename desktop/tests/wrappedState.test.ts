@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds } from '../src/wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, topWrappedArtists, topWrappedTracks, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays } from '../src/wrapped/wrappedState';
 import type { DesktopTrack } from '../src/library/types';
 
 const track: DesktopTrack = {
@@ -41,4 +41,12 @@ test('aggregates Wrapped artists across their tracks', () => {
   assert.equal(ranked[0].artist, 'Artist');
   assert.equal(ranked[0].listeningSeconds, 50);
   assert.equal(ranked[1].artist, 'Other');
+});
+
+test('keeps daily track totals available for period Wrapped views', () => {
+  let state = recordListening(EMPTY_WRAPPED_STATE, track, 30, '2026-12-03', true);
+  state = recordListening(state, { ...track, path: 'D:/Music/Other.mp3', title: 'Other' }, 20, '2026-12-02', true);
+  const period = wrappedStateForDays(state, wrappedPeriodDays(state, 'week', '2026-12-03'));
+  assert.equal(period.trackTotals[track.path].listeningSeconds, 30);
+  assert.equal(period.trackTotals[track.path].plays, 1);
 });

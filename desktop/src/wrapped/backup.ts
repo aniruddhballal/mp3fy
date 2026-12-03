@@ -49,7 +49,15 @@ function parseDesktopState(value: unknown): DesktopWrappedState {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !validNumber(seconds)) throw new Error('Invalid Wrapped day total.');
     dailySeconds[day] = seconds;
   }
-  return { trackTotals, dailySeconds };
+  const dailyTrackTotals: NonNullable<DesktopWrappedState['dailyTrackTotals']> = {};
+  if (candidate.dailyTrackTotals !== undefined) {
+    if (!candidate.dailyTrackTotals || typeof candidate.dailyTrackTotals !== 'object') throw new Error('Invalid Wrapped daily track totals.');
+    for (const [day, totals] of Object.entries(candidate.dailyTrackTotals)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Invalid Wrapped daily track date.');
+      dailyTrackTotals[day] = parseDesktopState({ trackTotals: totals, dailySeconds: {} }).trackTotals;
+    }
+  }
+  return { trackTotals, dailySeconds, dailyTrackTotals };
 }
 
 function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
@@ -58,12 +66,21 @@ function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
     throw new Error('Invalid Android Wrapped track.');
   }
   const trackTotals: DesktopWrappedState['trackTotals'] = {};
+  const dailyTrackTotals: NonNullable<DesktopWrappedState['dailyTrackTotals']> = {};
   const tracksWithAllTime = new Set(value.periods.filter((row) => row.grain === 'all').map((row) => row.songKey));
   for (const row of value.periods) {
     if (!tracks.has(row.songKey) || !validNumber(row.listenedMs) || !validNumber(row.plays)) throw new Error('Invalid Android Wrapped ranking.');
-    if (row.grain !== 'all' && (row.grain !== 'day' || tracksWithAllTime.has(row.songKey))) continue;
     const track = tracks.get(row.songKey) as AndroidWrappedBackup['tracks'][number];
     const path = `android-wrapped:${row.songKey}`;
+    if (row.grain === 'day') {
+      const dayTotals = dailyTrackTotals[row.period] ?? {};
+      const previousDay = dayTotals[path] ?? { title: track.title, artist: track.artist, listeningSeconds: 0, plays: 0 };
+      dailyTrackTotals[row.period] = {
+        ...dayTotals,
+        [path]: { title: track.title, artist: track.artist, listeningSeconds: previousDay.listeningSeconds + row.listenedMs / 1000, plays: previousDay.plays + row.plays },
+      };
+    }
+    if (row.grain !== 'all' && (row.grain !== 'day' || tracksWithAllTime.has(row.songKey))) continue;
     const previous = trackTotals[path] ?? { title: track.title, artist: track.artist, listeningSeconds: 0, plays: 0 };
     trackTotals[path] = {
       title: track.title,
@@ -77,7 +94,7 @@ function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(row.period) || !validNumber(row.listenedMs)) throw new Error('Invalid Android Wrapped day total.');
     dailySeconds[row.period] = row.listenedMs / 1000;
   }
-  return { trackTotals, dailySeconds };
+  return { trackTotals, dailySeconds, dailyTrackTotals };
 }
 
 export function exportWrappedBackup(state: DesktopWrappedState, createdAt = new Date().toISOString()): string {
@@ -115,5 +132,19 @@ export function mergeWrappedState(current: DesktopWrappedState, imported: Deskto
   }
   const dailySeconds = { ...current.dailySeconds };
   for (const [day, seconds] of Object.entries(imported.dailySeconds)) dailySeconds[day] = (dailySeconds[day] ?? 0) + seconds;
-  return { trackTotals, dailySeconds };
+  const dailyTrackTotals: NonNullable<DesktopWrappedState['dailyTrackTotals']> = { ...(current.dailyTrackTotals ?? {}) };
+  for (const [day, totals] of Object.entries(imported.dailyTrackTotals ?? {})) {
+    const merged = { ...(dailyTrackTotals[day] ?? {}) };
+    for (const [path, incoming] of Object.entries(totals)) {
+      const previous = merged[path];
+      merged[path] = previous ? {
+        title: incoming.title || previous.title,
+        artist: incoming.artist || previous.artist,
+        listeningSeconds: previous.listeningSeconds + incoming.listeningSeconds,
+        plays: previous.plays + incoming.plays,
+      } : { ...incoming };
+    }
+    dailyTrackTotals[day] = merged;
+  }
+  return { trackTotals, dailySeconds, dailyTrackTotals };
 }
