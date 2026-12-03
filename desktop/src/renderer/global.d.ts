@@ -10,6 +10,8 @@ declare global {
       loadTrackDetails: (filePath: string) => Promise<FolderScanResult['tracks'][number]>;
       getState: () => Promise<DesktopAppState>;
       saveState: (state: DesktopAppState) => Promise<void>;
+      exportWrapped: (contents: string) => Promise<string | null>;
+      importWrapped: () => Promise<{ filePath: string; contents: string } | null>;
     };
   }
 }

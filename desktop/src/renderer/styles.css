@@ -91,6 +91,20 @@ button:disabled {
   color: #6c6c65;
 }
 
+.wrapped-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.backup-message {
+  color: #6c6c65;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .wrapped-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr);

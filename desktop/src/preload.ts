@@ -9,4 +9,6 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   loadTrackDetails: (filePath: string) => ipcRenderer.invoke('library:load-track-details', filePath),
   getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,
   saveState: (state: DesktopAppState) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
+  exportWrapped: (contents: string) => ipcRenderer.invoke('wrapped:export', contents) as Promise<string | null>,
+  importWrapped: () => ipcRenderer.invoke('wrapped:import') as Promise<{ filePath: string; contents: string } | null>,
 });

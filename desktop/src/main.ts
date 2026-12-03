@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails } from './library/metadata';
 import { scanFolder } from './library/scanFolder';
@@ -50,6 +51,28 @@ ipcMain.handle('library:load-track-details', async (_event, filePath: unknown) =
 
 ipcMain.handle('app:get-state', () => loadAppState());
 ipcMain.handle('app:save-state', async (_event, state: unknown) => saveAppState(state));
+
+ipcMain.handle('wrapped:export', async (_event, contents: unknown) => {
+  if (typeof contents !== 'string') throw new Error('Wrapped backup contents are invalid.');
+  const result = await dialog.showSaveDialog({
+    title: 'Export mp3fy Wrapped backup',
+    defaultPath: path.join(app.getPath('documents'), 'mp3fy-wrapped.json'),
+    filters: [{ name: 'JSON backup', extensions: ['json'] }],
+  });
+  if (result.canceled || !result.filePath) return null;
+  await writeFile(result.filePath, contents, 'utf8');
+  return result.filePath;
+});
+
+ipcMain.handle('wrapped:import', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Import mp3fy Wrapped backup',
+    properties: ['openFile'],
+    filters: [{ name: 'JSON backup', extensions: ['json'] }],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return { filePath: result.filePaths[0], contents: await readFile(result.filePaths[0], 'utf8') };
+});
 
 app.whenReady().then(() => {
   createWindow();

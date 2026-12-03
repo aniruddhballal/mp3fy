@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
 import { filterTracks } from '../library/search';
 import { EMPTY_WRAPPED_STATE, recordListening, topWrappedTracks, totalWrappedSeconds, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 
 const EMPTY_STATE: DesktopAppState = {
@@ -47,6 +48,8 @@ export function App() {
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState('');
   const [error, setError] = useState('');
 
   const persistState = (changes: Partial<DesktopAppState>) => {
@@ -304,6 +307,37 @@ export function App() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   };
 
+  const exportWrapped = async () => {
+    setBackupBusy(true);
+    setBackupMessage('');
+    try {
+      const filePath = await desktop.exportWrapped(exportWrappedBackup(wrappedState));
+      if (filePath) setBackupMessage(`Backup saved to ${filePath}`);
+    } catch (backupError) {
+      setBackupMessage(backupError instanceof Error ? backupError.message : 'Could not export Wrapped backup.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const importWrapped = async () => {
+    setBackupBusy(true);
+    setBackupMessage('');
+    try {
+      const selected = await desktop.importWrapped();
+      if (!selected) return;
+      const imported = parseWrappedBackup(selected.contents);
+      const nextWrappedState = mergeWrappedState(wrappedState, imported);
+      setWrappedState(nextWrappedState);
+      persistState({ wrapped: nextWrappedState });
+      setBackupMessage(`Imported backup from ${selected.filePath}`);
+    } catch (backupError) {
+      setBackupMessage(backupError instanceof Error ? backupError.message : 'Could not import Wrapped backup.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -334,6 +368,11 @@ export function App() {
           <p className="eyebrow">MP3FY WRAPPED</p>
           <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
           <p className="wrapped-summary">Listening is counted while a track is audible. A play qualifies after 30 seconds.</p>
+          <div className="wrapped-actions">
+            <button className="small-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy}>{backupBusy ? 'WORKING...' : 'EXPORT BACKUP'}</button>
+            <button className="small-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy}>IMPORT BACKUP</button>
+            {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
+          </div>
           <div className="wrapped-grid">
             <div className="wrapped-card">
               <p className="now-playing-label">TOP TRACKS</p>
