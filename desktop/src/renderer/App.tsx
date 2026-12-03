@@ -192,6 +192,33 @@ export function App() {
     }
   };
 
+  const chooseParentFolder = async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const results = await desktop.chooseParentFolder();
+      if (results === null) return;
+      if (!results.length) { setError('No music subfolders found. Choose a parent containing folders with MP3 files.'); return; }
+      const additions = results.filter(result => !folderPaths.includes(result.folderPath));
+      if (!additions.length) { setError('These music folders are already in your library.'); return; }
+      applyScan({ folderPath: additions[0].folderPath, tracks: additions.flatMap(result => result.tracks) }, true, [...folderPaths, ...additions.map(result => result.folderPath)]);
+      for (const result of additions.slice(1)) {
+        void desktop.loadFolderArtwork(result.folderPath)
+          .then(artwork => setFolderArtwork(current => ({ ...current, [result.folderPath]: artwork })))
+          .catch(() => undefined);
+      }
+      setShowHome(true);
+      setShowWrapped(false);
+      setActiveFolderPath(null);
+      setActivePlaylistId(null);
+      setAddingTracks(false);
+    } catch (scanError) {
+      setError(scanError instanceof Error ? scanError.message : 'Could not scan those folders.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const removeFolder = (folderToRemove: string) => {
     if (!window.confirm(`Remove folder "${folderDisplayName(folderToRemove)}" from mp3fy? Your MP3 files will not be changed.`)) return;
     const nextFolderPaths = folderPaths.filter((folder) => folder !== folderToRemove);
@@ -683,6 +710,7 @@ export function App() {
         <div className="sidebar-actions">
           <button className="icon-action" type="button" onClick={createPlaylist} aria-label="Create playlist" title="Create playlist"><Icon name="music" /><Icon name="add" /><span>Playlist</span></button>
           <button className="icon-action" type="button" onClick={() => void chooseFolder()} disabled={isLoading} aria-label="Add folder" title="Add folder"><Icon name="folder" /><Icon name="add" /><span>{isLoading ? 'Scanning…' : 'Folder'}</span></button>
+          <button className="icon-action" type="button" onClick={() => void chooseParentFolder()} disabled={isLoading} aria-label="Add folders from parent" title="Choose a parent folder; add each music subfolder separately"><Icon name="folder" /><Icon name="add" /><span>Add subfolders</span></button>
         </div>
         <p className="sidebar-label sidebar-folders-label">FOLDERS</p>
         <div className="sidebar-folder-list">

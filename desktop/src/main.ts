@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'e
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails } from './library/metadata';
-import { scanFolder } from './library/scanFolder';
+import { scanFolder, scanSubfolders } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
@@ -68,6 +68,12 @@ ipcMain.handle('library:choose-folder', async () => {
 
   const folderPath = result.filePaths[0];
   return { folderPath, tracks: await scanFolder(folderPath) };
+});
+
+ipcMain.handle('library:choose-parent-folder', async () => {
+  const result = await dialog.showOpenDialog({ properties: ['openDirectory'], title: 'Choose a parent folder to add its music subfolders' });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return scanSubfolders(result.filePaths[0]);
 });
 
 ipcMain.handle('library:scan-folder', async (_event, folderPath: unknown) => {
