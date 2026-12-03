@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack, FolderScanResult } from '../library/types';
+import { buildQueue, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 
 const EMPTY_STATE: DesktopAppState = {
   selectedFolderPath: null,
@@ -23,6 +24,7 @@ export function App() {
   const restoredPlayback = useRef(false);
   const appState = useRef<DesktopAppState>(EMPTY_STATE);
   const lastPositionSave = useRef(0);
+  const shuffleHistory = useRef<string[]>([]);
   const [stateReady, setStateReady] = useState(false);
   const [folderPath, setFolderPath] = useState('');
   const [tracks, setTracks] = useState<DesktopTrack[]>([]);
@@ -30,6 +32,11 @@ export function App() {
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [addingTracks, setAddingTracks] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<DesktopTrack | null>(null);
+  const [queuePaths, setQueuePaths] = useState<string[]>([]);
+  const [queueIndex, setQueueIndex] = useState(-1);
+  const [mode, setMode] = useState<PlaybackMode>('folder');
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
+  const [showQueue, setShowQueue] = useState(false);
   const [pendingRestoreTime, setPendingRestoreTime] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,10 +52,22 @@ export function App() {
   const visibleTracks = activePlaylist
     ? activePlaylist.trackPaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track))
     : tracks;
+  const queueTracks = queuePaths.map((trackPath) => tracks.find((track) => track.path === trackPath)).filter((track): track is DesktopTrack => Boolean(track));
   const tracksToRender = addingTracks && activePlaylist ? tracks : visibleTracks;
 
+  const persistPlayback = (track: DesktopTrack | null, currentTime: number, nextQueuePaths = queuePaths, nextQueueIndex = queueIndex, nextMode = mode, nextRepeatMode = repeatMode) => {
+    persistState({ playback: track ? {
+      path: track.path,
+      currentTime: Math.max(0, Math.floor(currentTime)),
+      queuePaths: nextQueuePaths,
+      queueIndex: nextQueueIndex,
+      mode: nextMode,
+      repeatMode: nextRepeatMode,
+    } : null });
+  };
+
   const savePlayback = (track: DesktopTrack | null, currentTime: number) => {
-    persistState({ playback: track ? { path: track.path, currentTime: Math.max(0, Math.floor(currentTime)) } : null });
+    persistPlayback(track, currentTime);
   };
 
   const applyScan = (result: FolderScanResult) => {
@@ -82,18 +101,30 @@ export function App() {
     }
   };
 
-  const playTrack = (track: DesktopTrack) => {
+  const startTrack = (track: DesktopTrack, nextQueuePaths: string[], nextQueueIndex: number) => {
     audioRef.current?.pause();
     setPendingRestoreTime(null);
     setCurrentTrack(track);
-    savePlayback(track, 0);
+    setQueuePaths(nextQueuePaths);
+    setQueueIndex(nextQueueIndex);
+    persistPlayback(track, 0, nextQueuePaths, nextQueueIndex);
     window.setTimeout(() => void audioRef.current?.play().catch(() => undefined), 0);
   };
 
+  const playTrack = (track: DesktopTrack) => {
+    const built = buildQueue(visibleTracks, track, mode, shuffleHistory.current);
+    const nextQueuePaths = built.tracks.map((item) => item.path);
+    if (mode === 'shuffle') shuffleHistory.current = nextQueuePaths;
+    startTrack(track, nextQueuePaths, built.index);
+  };
+
   const playNext = () => {
-    if (!visibleTracks.length) return;
-    const currentIndex = currentTrack ? visibleTracks.findIndex((track) => track.path === currentTrack.path) : -1;
-    playTrack(visibleTracks[(currentIndex + 1) % visibleTracks.length]);
+    if (!queueTracks.length) {
+      if (visibleTracks.length) playTrack(visibleTracks[0]);
+      return;
+    }
+    const nextIndex = nextQueueIndex(queueIndex, queueTracks.length, repeatMode);
+    if (nextIndex >= 0) startTrack(queueTracks[nextIndex], queuePaths, nextIndex);
   };
 
   const playPrevious = () => {
@@ -103,9 +134,47 @@ export function App() {
       if (currentTrack) savePlayback(currentTrack, 0);
       return;
     }
-    if (!visibleTracks.length) return;
-    const currentIndex = currentTrack ? visibleTracks.findIndex((track) => track.path === currentTrack.path) : 0;
-    playTrack(visibleTracks[(currentIndex - 1 + visibleTracks.length) % visibleTracks.length]);
+    if (!queueTracks.length) return;
+    const previousIndex = previousQueueIndex(queueIndex, queueTracks.length);
+    if (previousIndex >= 0) startTrack(queueTracks[previousIndex], queuePaths, previousIndex);
+  };
+
+  const changePlaybackMode = () => {
+    const nextMode = nextPlaybackMode(mode);
+    setMode(nextMode);
+    if (!currentTrack) return;
+    const built = buildQueue(visibleTracks, currentTrack, nextMode, shuffleHistory.current);
+    const nextQueuePaths = built.tracks.map((track) => track.path);
+    if (nextMode === 'shuffle') shuffleHistory.current = nextQueuePaths;
+    setQueuePaths(nextQueuePaths);
+    setQueueIndex(built.index);
+    persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, built.index, nextMode, repeatMode);
+  };
+
+  const toggleRepeatMode = () => {
+    const nextRepeatMode: RepeatMode = repeatMode === 'all' ? 'one' : 'all';
+    setRepeatMode(nextRepeatMode);
+    if (currentTrack) persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, queuePaths, queueIndex, mode, nextRepeatMode);
+  };
+
+  const removeQueueItem = (index: number) => {
+    if (index === queueIndex || index < 0 || index >= queuePaths.length) return;
+    const nextQueuePaths = queuePaths.filter((_, itemIndex) => itemIndex !== index);
+    const nextQueueIndex = index < queueIndex ? queueIndex - 1 : queueIndex;
+    const nextRepeatMode: RepeatMode = nextQueuePaths.length <= 1 ? 'one' : repeatMode;
+    setQueuePaths(nextQueuePaths);
+    setQueueIndex(nextQueueIndex);
+    setRepeatMode(nextRepeatMode);
+    if (currentTrack) persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, nextQueueIndex, mode, nextRepeatMode);
+  };
+
+  const clearQueue = () => {
+    if (!currentTrack) return;
+    const nextQueuePaths = [currentTrack.path];
+    setQueuePaths(nextQueuePaths);
+    setQueueIndex(0);
+    setRepeatMode('one');
+    persistPlayback(currentTrack, audioRef.current?.currentTime ?? 0, nextQueuePaths, 0, mode, 'one');
   };
 
   const togglePlayback = () => {
@@ -174,6 +243,14 @@ export function App() {
     const track = tracks.find((candidate) => candidate.path === saved.path);
     if (!track) return;
     restoredPlayback.current = true;
+    const restoredQueuePaths = saved.queuePaths.filter((trackPath) => tracks.some((candidate) => candidate.path === trackPath));
+    const nextQueuePaths = restoredQueuePaths.includes(saved.path) ? restoredQueuePaths : [saved.path];
+    const nextQueueIndex = Math.max(0, nextQueuePaths.indexOf(saved.path));
+    setQueuePaths(nextQueuePaths);
+    setQueueIndex(nextQueueIndex);
+    setMode(saved.mode);
+    setRepeatMode(saved.repeatMode);
+    shuffleHistory.current = saved.queuePaths;
     setCurrentTrack(track);
     setPendingRestoreTime(saved.currentTime);
   }, [stateReady, tracks]);
@@ -226,6 +303,11 @@ export function App() {
             </div>
           ) : null}
         </div>
+        <div className="playback-toolbar">
+          <button className="small-button" type="button" onClick={changePlaybackMode}>ORDER: {playbackModeLabel(mode)}</button>
+          <button className="small-button" type="button" onClick={toggleRepeatMode}>REPEAT: {repeatMode === 'all' ? 'ALL' : 'ONE'}</button>
+          <button className="small-button" type="button" onClick={() => setShowQueue((current) => !current)}>QUEUE ({queueTracks.length})</button>
+        </div>
         {error ? <p className="error-message">{error}</p> : null}
         {!folderPath && !activePlaylist && !isLoading ? <p className="empty-state">Your local library will appear here.</p> : null}
         {activePlaylist && !tracksToRender.length && !addingTracks ? <p className="empty-state">This playlist is empty. Use ADD SONGS to fill it.</p> : null}
@@ -244,7 +326,7 @@ export function App() {
                     {track.artworkUri ? <img className="track-artwork" src={track.artworkUri} alt="" /> : <span className="track-artwork placeholder" />}
                     <span className="track-copy">
                       <span>{track.title}</span>
-                      <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' • ') || 'Unknown artist'}</span>
+                      <span className="track-secondary">{[track.artist, track.album].filter(Boolean).join(' / ') || 'Unknown artist'}</span>
                     </span>
                     <span className="play-hint">PLAY</span>
                   </button>
@@ -256,6 +338,28 @@ export function App() {
           </ul>
         ) : null}
       </section>
+
+      {showQueue ? (
+        <aside className="queue-panel">
+          <div className="queue-header">
+            <div>
+              <p className="now-playing-label">PLAYING QUEUE</p>
+              <p className="queue-summary">{queueTracks.length} track{queueTracks.length === 1 ? '' : 's'} · repeat {repeatMode}</p>
+            </div>
+            <button className="small-button" type="button" onClick={clearQueue} disabled={!currentTrack}>CLEAR QUEUE</button>
+          </div>
+          {queueTracks.length ? (
+            <ul className="queue-list">
+              {queueTracks.map((track, index) => (
+                <li className={index === queueIndex ? 'queue-row current' : 'queue-row'} key={`${track.path}-${index}`}>
+                  <span>{index + 1}. {track.title}</span>
+                  {index === queueIndex ? <span className="queue-current">CURRENT</span> : <button className="queue-remove" type="button" onClick={() => removeQueueItem(index)}>REMOVE</button>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="empty-state">Choose a track to build a queue.</p>}
+        </aside>
+      ) : null}
 
       <footer className="player-bar">
         <div className="now-playing">

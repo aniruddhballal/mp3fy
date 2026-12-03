@@ -99,12 +99,80 @@ button:disabled {
   gap: 16px;
 }
 
+.playback-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .small-button,
 .playlist-track-action {
   padding: 8px 10px;
   background: #e5e5df;
   color: #161616;
   font-size: 10px;
+}
+
+.queue-panel {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid #d3d3cd;
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 18px 20px;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.queue-summary {
+  margin: 0;
+  color: #77776f;
+  font-size: 12px;
+}
+
+.queue-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: #55554f;
+  font-size: 13px;
+}
+
+.queue-row.current {
+  background: #eeeeea;
+  color: #161616;
+  font-weight: 700;
+}
+
+.queue-current,
+.queue-remove {
+  color: #77776f;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.queue-remove {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 4px;
 }
 
 .small-button.danger,

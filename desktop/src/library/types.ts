@@ -1,3 +1,5 @@
+import type { PlaybackMode, RepeatMode } from '../playback/queue';
+
 export type DesktopTrack = {
   path: string;
   title: string;
@@ -22,6 +24,10 @@ export type DesktopPlaylist = {
 export type DesktopPlaybackState = {
   path: string;
   currentTime: number;
+  queuePaths: string[];
+  queueIndex: number;
+  mode: PlaybackMode;
+  repeatMode: RepeatMode;
 };
 
 export type DesktopAppState = {

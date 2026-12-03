@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/types';
+import type { PlaybackMode, RepeatMode } from '../playback/queue';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
 const EMPTY_STATE: DesktopAppState = {
@@ -38,12 +39,22 @@ function parseState(value: unknown): DesktopAppState {
   if (!value || typeof value !== 'object') return { ...EMPTY_STATE };
   const state = value as Partial<DesktopAppState>;
   const playback = state.playback;
+  const playbackRecord = playback && typeof playback === 'object' ? playback as Partial<DesktopAppState['playback']> : null;
+  const mode: PlaybackMode = playbackRecord?.mode === 'title' || playbackRecord?.mode === 'shuffle' || playbackRecord?.mode === 'listed' ? playbackRecord.mode : 'folder';
+  const repeatMode: RepeatMode = playbackRecord?.repeatMode === 'one' ? 'one' : 'all';
   return {
     selectedFolderPath: typeof state.selectedFolderPath === 'string' ? state.selectedFolderPath : null,
     cachedTracks: Array.isArray(state.cachedTracks) ? state.cachedTracks.filter(validTrack) : [],
     playlists: Array.isArray(state.playlists) ? state.playlists.filter(validPlaylist) : [],
-    playback: playback && typeof playback === 'object' && typeof playback.path === 'string' && typeof playback.currentTime === 'number'
-      ? { path: playback.path, currentTime: Math.max(0, playback.currentTime) }
+    playback: playbackRecord && typeof playbackRecord.path === 'string' && typeof playbackRecord.currentTime === 'number'
+      ? {
+        path: playbackRecord.path,
+        currentTime: Math.max(0, playbackRecord.currentTime),
+        queuePaths: Array.isArray(playbackRecord.queuePaths) ? playbackRecord.queuePaths.filter((trackPath): trackPath is string => typeof trackPath === 'string') : [playbackRecord.path],
+        queueIndex: typeof playbackRecord.queueIndex === 'number' ? playbackRecord.queueIndex : 0,
+        mode,
+        repeatMode,
+      }
       : null,
   };
 }
