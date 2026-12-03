@@ -1,4 +1,4 @@
-import { displayDate } from './datePresentation';
+import { WrappedDashboard } from './WrappedDashboard';
 import { backfillWrappedGroups } from '../wrapped/backfill';
 import { TrackArtwork } from './TrackArtwork';
 import { saveThroughBridge } from '../storage/saveBridge';
@@ -8,7 +8,7 @@ import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, topWrappedGroups, type WrappedCollection, topWrappedArtists, topWrappedSongs, totalWrappedSeconds, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, type WrappedCollection, wrappedPeriodDays, wrappedStateForDays, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup, mergeWrappedState, parseWrappedBackup } from '../wrapped/backup';
 import { buildQueue, canMoveQueueItem, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
@@ -119,9 +119,6 @@ export function App() {
   const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
   const today = localDayKey();
   const wrappedViewState = useMemo(() => !showWrapped ? EMPTY_WRAPPED_STATE : wrappedPeriod === 'all' ? wrappedState : wrappedStateForDays(wrappedState, wrappedPeriodDays(wrappedState, wrappedPeriod, today)), [showWrapped, wrappedState, wrappedPeriod, today]);
-  const wrappedTotalSeconds = useMemo(() => totalWrappedSeconds(wrappedViewState), [wrappedViewState]);
-  const wrappedTopTracks = useMemo(() => topWrappedSongs(wrappedViewState), [wrappedViewState]);
-  const wrappedTopArtists = useMemo(() => topWrappedArtists(wrappedViewState), [wrappedViewState]);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -762,37 +759,14 @@ export function App() {
       ) : showWrapped ? (
         <section className="wrapped-panel">
           <p className="eyebrow">MP3FY WRAPPED</p>
+          <h2 className="wrapped-page-title">Your music, in numbers.</h2>
           <div className="wrapped-period-tabs">{(['all', 'day', 'week', 'month', 'year'] as WrappedPeriod[]).map((period) => <button className={wrappedPeriod === period ? 'wrapped-period active' : 'wrapped-period'} type="button" key={period} onClick={() => setWrappedPeriod(period)}>{period === 'all' ? 'ALL TIME' : period === 'day' ? 'TODAY' : `THIS ${period.toUpperCase()}`}</button>)}</div>
-          <h2>{Math.floor(wrappedTotalSeconds / 60)} minutes listened</h2>
-          <p className="wrapped-summary">Listening is counted while a track is audible. A play qualifies after 30 seconds.</p>
           <div className="wrapped-actions">
             <button className="icon-button" type="button" onClick={() => void exportWrapped()} disabled={backupBusy} aria-label="Export Wrapped backup" title="Export Wrapped backup"><Icon name="download" /></button>
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
-          <p className="wrapped-summary">Rankings use recorded listening time. Older folder rankings are inferred from song locations; historical playlist sources cannot be inferred.</p>
-          <div className="wrapped-grid">
-            {([{ title: 'TOP 5 ALBUMS', groups: wrappedViewState.albumTotals }, { title: 'TOP 5 PLAYLISTS / FOLDERS', groups: wrappedViewState.collectionTotals }]).map(({ title, groups }) => <div className="wrapped-card" key={title}>
-              <p className="now-playing-label">{title}</p>
-              {topWrappedGroups(groups).length ? <ol className="wrapped-list">{topWrappedGroups(groups).map(group => <li key={group.id}><span>{group.name}{group.kind ? <small>{group.kind === 'folder' ? 'Folder' : 'Playlist'}</small> : null}</span><strong>{Math.floor(group.listeningSeconds / 60)} min</strong></li>)}</ol> : <p className="empty-state">Play music to start this ranking.</p>}
-            </div>)}
-            <div className="wrapped-card">
-              <p className="now-playing-label">TOP 5 SONGS</p>
-              {wrappedTopTracks.length ? (
-                <ol className="wrapped-list">
-                  {wrappedTopTracks.map((track) => <li key={track.path}><span>{track.title}<small>{track.artist || 'Unknown artist'}</small></span><strong>{track.plays} plays</strong></li>)}
-                </ol>
-              ) : <p className="empty-state">Play music to start building Wrapped.</p>}
-            </div>
-            <div className="wrapped-card">
-              <p className="now-playing-label">BEST DAYS</p>
-              {Object.entries(wrappedViewState.dailySeconds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([day, seconds]) => <p className="wrapped-day" key={day}><span>{displayDate(day)}</span><strong>{Math.floor(seconds / 60)} min</strong></p>)}
-            </div>
-            <div className="wrapped-card">
-              <p className="now-playing-label">TOP 5 ARTISTS</p>
-              {wrappedTopArtists.length ? wrappedTopArtists.map((artist) => <p className="wrapped-day" key={artist.artist}><span>{artist.artist}</span><strong>{Math.floor(artist.listeningSeconds / 60)} min</strong></p>) : <p className="empty-state">Play music to start ranking artists.</p>}
-            </div>
-          </div>
+          <WrappedDashboard state={wrappedViewState} since={Object.keys(wrappedState.dailySeconds).sort()[0]} />
         </section>
       ) : (
       <section className="library-panel">

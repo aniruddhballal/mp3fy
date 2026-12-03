@@ -1960,3 +1960,43 @@ input:focus-visible {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
+
+/* Wrapped follows the Android screen: black summary, large type, ruled ranks. */
+.wrapped-panel .wrapped-page-title { font-size: clamp(28px, 3vw, 44px); letter-spacing: -1.5px; margin: 4px 0 24px; line-height: 1.12; }
+.wrapped-panel .wrapped-period-tabs { border: 0; gap: 7px; flex-wrap: wrap; }
+.wrapped-panel .wrapped-period { border: 1px solid #000; padding: 11px 16px; font-weight: 700; }
+.wrapped-panel .wrapped-actions { margin: 12px 0 18px; }
+.wrapped-hero { color: #fff; background: #000; padding: clamp(20px, 3vw, 36px); }
+.wrapped-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: #ccc; font-size: 12px; }
+.wrapped-kicker { display: block; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.wrapped-hero-content { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; align-items: end; margin-top: 30px; }
+.wrapped-hero-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; color: #ccc; font-size: 13px; }
+.wrapped-hero-stats b { color: #fff; }
+.wrapped-total-duration { display: block; font-size: clamp(30px, 4vw, 64px); font-weight: 800; line-height: 1.12; letter-spacing: -2px; margin: 12px 0; }
+.wrapped-total-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: #ccc; }
+.wrapped-hero-artist { min-width: 0; border-left: 1px solid #555; padding-left: 32px; }
+.wrapped-hero-artist h3 { margin: 10px 0 16px; font-size: clamp(22px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -1px; overflow-wrap: anywhere; }
+.wrapped-hero-artist p { display: flex; gap: 20px; align-items: center; margin: 0; }
+.wrapped-hero-artist p > strong { font-size: clamp(30px, 3.5vw, 48px); letter-spacing: -1.5px; }
+.wrapped-hero-artist p > span { font-size: 14px; color: #ddd; }
+.wrapped-hero-artist small { display: block; margin-top: 5px; font-size: 11px; color: #bbb; }
+.wrapped-metric-note { font-size: 11px; color: #555; line-height: 1.6; margin: 14px 0 0; }
+.wrapped-ranking-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 40px; margin-top: 36px; }
+.wrapped-ranking { min-width: 0; }
+.wrapped-ranking > header { border-bottom: 2px solid #000; padding-bottom: 14px; }
+.wrapped-ranking .wrapped-kicker { color: #555; }
+.wrapped-ranking h3 { font-size: 27px; line-height: 1.15; letter-spacing: -.7px; margin: 5px 0 0; }
+.wrapped-ranks { margin: 0; padding: 0; list-style: none; }
+.wrapped-ranks li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 18px 0; border-bottom: 1px solid #ddd; }
+.wrapped-rank-number { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; align-self: start; padding-top: 2px; }
+.wrapped-rank-copy { min-width: 0; }
+.wrapped-rank-copy > strong { display: block; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.wrapped-rank-copy small { display: block; color: #555; font-size: 11px; margin-top: 5px; }
+.wrapped-rank-metric { text-align: right; font-variant-numeric: tabular-nums; }
+.wrapped-rank-metric > strong { display: block; font-size: 13px; white-space: nowrap; }
+.wrapped-rank-metric > small { display: block; font-size: 11px; color: #555; margin-top: 6px; white-space: nowrap; }
+.wrapped-share-track { display: block; height: 3px; background: #eee; margin-top: 10px; }
+.wrapped-share-track > span { display: block; width: var(--listening-share); height: 100%; background: #000; }
+.wrapped-ranking-empty { color: #555; font-size: 13px; line-height: 1.6; padding: 20px 0; }
+@media (max-width: 1050px) { .wrapped-hero-content { grid-template-columns: 1fr; gap: 28px; } .wrapped-hero-artist { border-left: 0; border-top: 1px solid #555; padding: 22px 0 0; } .wrapped-ranking-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .wrapped-ranks li { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; } .wrapped-rank-metric { grid-column: 2; text-align: left; } .wrapped-hero-top { align-items: start; flex-direction: column; gap: 8px; } }
