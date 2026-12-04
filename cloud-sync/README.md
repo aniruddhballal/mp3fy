@@ -2,7 +2,7 @@
 
 Optional personal sync for Android and desktop. This directory contains a Cloudflare Worker and D1 schema. The app keeps working offline, and its required external Wrapped backup remains separate from cloud sync. Sync transfers listening statistics, not MP3s or playlist definitions.
 
-The integration is implemented and locally tested. A private Worker deployment and Ubuntu initialization have also been verified, including an unchanged repeated sync against the persisted history. Physical Android testing is still pending. Installing the Android changes requires a new native build because they add Expo SecureStore.
+The integration is implemented and locally tested. A private Worker deployment and Ubuntu initialization have also been verified, including an unchanged repeated sync against the persisted history. Android 1.7.8 (versionCode 86) has also passed physical-device first-link, repeated-sync, external-backup read-back, and automatic-sync checks after a cold launch. It includes the native Expo SecureStore dependency, so older APKs must be updated before phone sync can be used.
 
 ## Local checks
 

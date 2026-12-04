@@ -63,9 +63,9 @@ The full-screen player has a **LYRICS** action beside the current song title. Ly
 
 The current Android release is version `1.7.8` (`versionCode` `86`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
 
-## Optional cross-device sync (source preview)
+## Optional cross-device sync
 
-Android and desktop now include an optional **Sync** screen for a private Cloudflare Worker + D1 backend. Once linked, it combines each device's listening contributions without recounting downloaded history, keeps offline listening locally, and preserves the separate external JSON backup. New Android listening also records album and playlist/folder duration for shared rankings. This integration is locally tested, and a private backend deployment with Ubuntu initialization has been verified. Physical phone testing is still pending; the Android native dependency requires a new APK build.
+Android and desktop now include an optional **Sync** screen for a private Cloudflare Worker + D1 backend. Once linked, it combines each device's listening contributions without recounting downloaded history, keeps offline listening locally, and preserves the separate external JSON backup. New Android listening also records album and playlist/folder duration for shared rankings. This integration is locally tested, and a private backend deployment with Ubuntu initialization has been verified. Android 1.7.8 has also been tested on a USB-connected phone: first linking, repeated sync, saved backup read-back, and automatic sync after a cold launch were verified.
 
 See [Cloud sync setup and first-link choices](cloud-sync/README.md) before connecting existing history. Initialize from the desktop that already contains the combined history, then link the original imported phone using its Android-history option. Cloud sync covers Wrapped statistics; it does not transfer music files or playlist definitions.
 
@@ -116,8 +116,8 @@ The app supports multiple selected folders. If selected folders overlap, the int
 For a complete Android build, install the following before cloning/building:
 
 - Node.js `20.19.4+`, `22.13.0+`, or `24.3.0+` (use a supported LTS release).
-- Java Development Kit (JDK) 17, with `JAVA_HOME` set to the JDK installation.
-- Android Studio with the Android SDK, SDK Platform `36`, Android SDK Build-Tools `36.0.0`, and NDK `27.1.12297006` installed through **Tools > SDK Manager**.
+- Java Development Kit (JDK) 17 or 21, with `JAVA_HOME` set to the JDK installation. Release 1.7.8 was built with JDK 21.
+- Android SDK (through Android Studio or the command-line tools), SDK Platform `36`, Android SDK Build-Tools `36.0.0`, NDK `27.1.12297006`, and CMake `3.22.1`.
 - An Android emulator or a USB-debugging-enabled Android device if you want to install or launch the APK locally.
 
 Make sure `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) points to the Android SDK directory. On Windows, it is commonly `%LOCALAPPDATA%\\Android\\Sdk`.
