@@ -117,6 +117,25 @@ For Linux ARM64, build on the target architecture with `npm run make -- --platfo
 
 ## Other targets and validation
 
+From the repository root, use the short command for the operating system you are building on:
+
+```powershell
+# Windows
+npm run build:windows
+```
+
+```sh
+# Ubuntu/Linux
+npm run build:ubuntu
+```
+
+```sh
+# macOS
+npm run build:mac
+```
+
+Each command installs desktop dependencies when needed, runs typecheck/tests, and invokes the native packaging target. Generated installers remain under `desktop/out/make/` and are intentionally not committed at the repository root.
+
 ```sh
 npm run typecheck
 npm test

@@ -21,6 +21,33 @@ Before using the desktop library, choose a permanent Wrapped backup folder. The 
 
 Desktop includes bulk subfolder import, title/album sorting, queues built from the displayed song order, drag-to-reorder upcoming tracks, lyrics, all-time play counts in song rows, and last-song/position restoration without autoplay. Wrapped shows listening duration, percentages, and top-five songs, artists, albums, playlists/folders, and best days. It can merge Android v1 history while preserving older totals and period rankings. Daily song detail absent from an old backup is not invented.
 
+## Build the desktop app locally
+
+The repository does not require checked-in Windows or Ubuntu installers. From a fresh clone, install Node.js 22.12+ and run the short command for the system you are using from the repository root:
+
+```powershell
+# Windows
+npm run build:windows
+```
+
+```bash
+# Ubuntu/Linux
+npm run build:ubuntu
+```
+
+```bash
+# macOS
+npm run build:mac
+```
+
+Each command installs desktop dependencies when needed, runs the desktop typecheck and tests, and creates the native package:
+
+- Windows: Squirrel installer under `desktop/out/make/squirrel.windows/x64/`
+- Ubuntu/Linux: Debian package under `desktop/out/make/deb/x64/`
+- macOS: DMG and ZIP packages under `desktop/out/make/`
+
+Build on the target operating system. Ubuntu packaging requires `fakeroot` and `dpkg`; macOS packaging requires the normal Xcode/macOS packaging tools. The generated files are ignored build output and are not committed to the repository.
+
 Desktop history now uses SQLite outside the build directory. Rebuilding does not remove it. Installed desktop apps need a rebuilt and reinstalled package to receive source changes; `npm start` runs the checkout. See [the desktop guide](desktop/README.md) for storage, backup/reinstall behavior, platform packaging, and tests.
 
 ## Android app

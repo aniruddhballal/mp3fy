@@ -25,6 +25,9 @@
   },
   "scripts": {
     "start": "node desktop/scripts/start.cjs",
+    "build:windows": "node scripts/build-desktop.mjs windows",
+    "build:ubuntu": "node scripts/build-desktop.mjs ubuntu",
+    "build:mac": "node scripts/build-desktop.mjs mac",
     "start:mobile": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
