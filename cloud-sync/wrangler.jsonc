@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mp3fy-sync",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "d1_databases": [{ "binding": "DB", "database_name": "mp3fy-wrapped", "migrations_dir": "." }]
+}

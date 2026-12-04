@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Local Cloudflare development state and credentials
+cloud-sync/.wrangler/
+cloud-sync/.dev.vars
+cloud-sync/.env
