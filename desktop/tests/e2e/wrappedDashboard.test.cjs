@@ -18,7 +18,8 @@ test('Wrapped displays mobile-style totals, percentages, detailed ranked duratio
     assert.equal(await running.evaluate(`document.querySelector('.wrapped-hero-stats').textContent`), '18 plays3 songs2 artists');
     assert.ok(await running.evaluate(`document.querySelector('.wrapped-hero-artist').textContent.includes('80%')`));
     assert.ok(await running.evaluate(`document.querySelector('[aria-label="Top 5 songs"]').textContent.includes('16 plays') && document.querySelector('[aria-label="Top 5 songs"]').textContent.includes('6m 0s · 72%')`));
-    assert.ok(await running.evaluate(`document.querySelector('[aria-label="Top 5 best days"]').textContent.includes('03 12 2026')`));
+    assert.ok(await running.evaluate(`document.querySelector('[aria-label="Top 5 best days"]').textContent.includes('3 December 2026')`));
+    assert.ok(await running.evaluate(`document.querySelector('.wrapped-hero-top').textContent.includes('Since 3 December 2026')`));
     assert.equal(await running.evaluate(`document.querySelectorAll('.wrapped-ranking').length`), 5);
     for (const width of [1600, 1000, 640]) {
       await running.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
