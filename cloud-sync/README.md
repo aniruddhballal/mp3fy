@@ -57,6 +57,12 @@ First linking is explicit because older backups do not identify which devices co
 
 After linking, sync runs on startup and roughly every minute while the desktop app is open. Android also checks when returning to the foreground and only runs periodic checks while active. **Sync now** is always available. Force-closing an app or losing power cannot guarantee a final network upload; local persistence and external backups protect that listening until the next successful sync. Disconnecting does not delete local or cloud history.
 
+## Everyday use
+
+Listen normally on either linked device. To see the latest listening immediately on another device, press **Sync now** on the source device, then on the receiving device. On Android, open Sync using the cloud-sync icon in the library header; on desktop, choose **SYNC** in the sidebar. Repeating a successful sync does not add the same plays again. A new play qualifies after 30 seconds of listening.
+
+Keep the selected external backup folders. **Save Backup** writes the local portable JSON; **Sync now** exchanges statistics with the private backend. Neither action transfers MP3s or playlist definitions. A previously linked device remembers its connection after closing and reopening, so normal daily use does not require entering the URL/key or choosing a linking mode again.
+
 ## Data and compatibility
 
 - A shared baseline is immutable once initialization completes. Interrupted initialization resumes from its frozen snapshot.
