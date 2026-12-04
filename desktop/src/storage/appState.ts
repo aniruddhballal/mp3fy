@@ -1,3 +1,4 @@
+import { importWrappedHistory } from '../wrapped/importHistory';
 import { songId } from '../../../shared/cloud-sync/protocol';
 import { parseWrappedBackup } from '../wrapped/backup';
 import { backfillWrappedGroups, inferWrappedFolder } from '../wrapped/backfill';
@@ -155,6 +156,7 @@ export async function saveAppState(value: unknown): Promise<void> {
   await loadAppState();
   const normalized = parseState(value);
   const patch = Object.fromEntries(Object.entries(normalized).filter(([key]) => Object.hasOwn(value, key))) as Partial<DesktopAppState>;
+  if (patch.cachedTracks) patch.wrapped = backfillWrappedGroups(cachedState!.wrapped, patch.cachedTracks, patch.selectedFolderPaths ?? cachedState!.selectedFolderPaths);
   cachedState = { ...cachedState!, ...patch };
   writer.stage(cachedState);
   if (patch.wrapped) historyChanged?.();
@@ -190,5 +192,14 @@ export async function recordDesktopListening(event: { track: DesktopTrack; secon
   const track = !state.wrapped.trackTotals[event.track.path] && state.wrapped.trackTotals[canonical] ? { ...event.track, path: canonical } : event.track;
   cachedState = { ...state, wrapped: recordListening(state.wrapped, track, event.seconds, event.day, !!event.countedPlay, event.source) };
   writer.stage(cachedState); historyChanged?.();
-  return cachedState.wrapped;
+}
+
+export async function applyWrappedImport(contents: string) {
+  await loadAppState();
+  const current = cachedState!;
+  const result = importWrappedHistory(current.wrapped, contents, current.cachedTracks, current.selectedFolderPaths);
+  cachedState = { ...current, wrapped: result.state };
+  writer.stage(cachedState); historyChanged?.();
+  await writer.flush();
+  return result;
 }

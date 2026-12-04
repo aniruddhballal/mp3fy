@@ -12,7 +12,7 @@ import { scanFolder, scanSubfolders } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
-import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged, commitCloudSync, persistCloudState, recordDesktopListening } from './storage/appState';
+import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged, commitCloudSync, persistCloudState, recordDesktopListening, applyWrappedImport } from './storage/appState';
 import { platformDefaults } from './platformDefaults';
 
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
@@ -178,6 +178,7 @@ ipcMain.handle('library:choose-image', async () => {
 
 ipcMain.handle('app:get-state', async () => { const { cloudSync: _private, ...state } = await loadAppState(); return state; });
 ipcMain.handle('wrapped:listen', async (_event, value) => { await requireBackupFolder(); return recordDesktopListening(value); });
+ipcMain.handle('wrapped:apply-import', async (_event, contents) => { await requireBackupFolder(); if (typeof contents !== 'string') throw new Error('Invalid Wrapped import.'); return applyWrappedImport(contents); });
 ipcMain.handle('cloud:status', () => cloud().status());
 ipcMain.handle('cloud:configure', async (_event, value) => { await requireBackupFolder(); return cloud().configure(value.url, value.key, value.deviceName); });
 ipcMain.handle('cloud:sync', async (_event, value) => { await requireBackupFolder(); if (!['shared','independent','android'].includes(value.mode)) throw new Error('Invalid linking mode'); return cloud().sync(value.mode, !!value.seed); });

@@ -140,3 +140,9 @@ MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:e2e
 ```
 
 Before declaring a platform release fully tested, also exercise audible playback, folder selection, playlist editing, seeking, lyrics, external backup failure/recovery, and OS media keys. Automated tests alone do not establish hardware/media-key behavior.
+
+## Optional private sync
+
+The **SYNC** navigation item connects Wrapped history to the optional Cloudflare Worker + D1 backend in [cloud-sync](../cloud-sync/README.md). Save its HTTPS URL, a private application key, and a device name once. Initial linking is explicit; automatic checks begin only after a successful first sync. Linux requires a working OS keyring, and the app refuses Electron's plaintext fallback storage.
+
+Use **Create shared history from this device** only on the desktop containing the complete combined history. Follow the linked first-device instructions before adding the phone or another desktop. Local SQLite and the required external backup continue to work independently of network availability. This source preview has not yet been deployed or exercised against a physical phone.

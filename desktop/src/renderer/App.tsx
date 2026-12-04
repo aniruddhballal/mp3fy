@@ -645,9 +645,12 @@ export function App() {
     session.seconds += delta;
     if (countedPlay) session.countedPlay = true;
     if (desktop.recordListening) {
-      void desktop.recordListening({ track: currentTrack, seconds: delta, day: localDayKey(), countedPlay, source: playbackCollection.current }).then(state => {
-        appState.current = { ...appState.current, wrapped: state }; setWrappedState(state);
-      }).catch(() => setError('Listening history could not be saved.'));
+      const previous = appState.current.wrapped;
+      const canonical = songId(currentTrack.path.replace(/\\/g, '/').split('/').pop()!);
+      const track = !previous.trackTotals[currentTrack.path] && previous.trackTotals[canonical] ? { ...currentTrack, path: canonical } : currentTrack;
+      const next = recordListening(previous, track, delta, localDayKey(), countedPlay, playbackCollection.current);
+      appState.current = { ...appState.current, wrapped: next }; setWrappedState(next);
+      void desktop.recordListening({ track: withoutArtwork(currentTrack), seconds: delta, day: localDayKey(), countedPlay, source: playbackCollection.current }).catch(() => setError('Listening history could not be saved.'));
     } else {
       const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay, playbackCollection.current);
       setWrappedState(nextWrappedState); persistState({ wrapped: nextWrappedState });
@@ -692,10 +695,11 @@ export function App() {
     try {
       const selected = await desktop.importWrapped();
       if (!selected) return;
-      const result = importWrappedHistory(wrappedState, selected.contents, tracks, folderPaths);
+      const result = desktop.applyWrappedImport ? await desktop.applyWrappedImport(selected.contents) : importWrappedHistory(appState.current.wrapped, selected.contents, tracks, folderPaths);
       const nextWrappedState = result.state;
       setWrappedState(nextWrappedState);
-      persistState({ wrapped: nextWrappedState });
+      if (desktop.applyWrappedImport) appState.current = { ...appState.current, wrapped: nextWrappedState };
+      else persistState({ wrapped: nextWrappedState });
       setBackupMessage(result.report.alreadyImported ? 'This backup has already been imported.' : `Imported backup. ${result.report.matched} songs matched; ${result.report.ambiguous + result.report.unmatched} retained separately.`);
     } catch (backupError) {
       setBackupMessage(backupError instanceof Error ? backupError.message : 'Could not import Wrapped backup.');

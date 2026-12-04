@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   saveState: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
   saveStatePatch: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state-patch', state) as Promise<void>,
   recordListening: (event: unknown) => ipcRenderer.invoke('wrapped:listen', event),
+  applyWrappedImport: (contents: string) => ipcRenderer.invoke('wrapped:apply-import', contents),
   cloudStatus: () => ipcRenderer.invoke('cloud:status'),
   configureCloud: (value: unknown) => ipcRenderer.invoke('cloud:configure', value),
   syncCloud: (value: unknown) => ipcRenderer.invoke('cloud:sync', value),

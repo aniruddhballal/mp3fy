@@ -1,4 +1,4 @@
-import { validateCounters,type LocalSyncState } from '../../../shared/cloud-sync/protocol';
+import { validateLocalSyncState,type LocalSyncState } from '../../../shared/cloud-sync/protocol';
 import { DatabaseSync } from 'node:sqlite';
 import type { DesktopWrappedState, WrappedTrackTotal, WrappedGroups } from '../wrapped/wrappedState';
 
@@ -86,8 +86,7 @@ export class WrappedDatabase {
     const value = this.db.prepare("SELECT value FROM metadata WHERE key='cloud-sync-state'").get();
     if (!value) return undefined;
     const state = JSON.parse(String(value.value)) as LocalSyncState;
-    if (state.version !== 1 || typeof state.deviceId !== 'string') throw new Error('Unsupported cloud sync state.');
-    validateCounters(state.own); validateCounters(state.materialized);
+    validateLocalSyncState(state);
     return state;
   }
 
