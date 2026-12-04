@@ -65,7 +65,7 @@ The current Android release is version `1.7.7` (`versionCode` `85`). APK files k
 
 ## Optional cross-device sync (source preview)
 
-Android and desktop now include an optional **Sync** screen for a private Cloudflare Worker + D1 backend. Once linked, it combines each device's listening contributions without recounting downloaded history, keeps offline listening locally, and preserves the separate external JSON backup. New Android listening also records album and playlist/folder duration for shared rankings. This integration is locally tested but is not yet deployed or verified on a physical phone; the Android native dependency requires a new APK build.
+Android and desktop now include an optional **Sync** screen for a private Cloudflare Worker + D1 backend. Once linked, it combines each device's listening contributions without recounting downloaded history, keeps offline listening locally, and preserves the separate external JSON backup. New Android listening also records album and playlist/folder duration for shared rankings. This integration is locally tested, and a private backend deployment with Ubuntu initialization has been verified. Physical phone testing is still pending; the Android native dependency requires a new APK build.
 
 See [Cloud sync setup and first-link choices](cloud-sync/README.md) before connecting existing history. Initialize from the desktop that already contains the combined history, then link the original imported phone using its Android-history option. Cloud sync covers Wrapped statistics; it does not transfer music files or playlist definitions.
 

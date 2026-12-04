@@ -2,7 +2,7 @@
 
 Optional personal sync for Android and desktop. This directory contains a Cloudflare Worker and D1 schema. The app keeps working offline, and its required external Wrapped backup remains separate from cloud sync. Sync transfers listening statistics, not MP3s or playlist definitions.
 
-The source integration is implemented and locally tested. It has not been deployed to an account or tested on a physical Android device yet. Installing the Android changes requires a new native build because they add Expo SecureStore.
+The integration is implemented and locally tested. A private Worker deployment and Ubuntu initialization have also been verified, including an unchanged repeated sync against the persisted history. Physical Android testing is still pending. Installing the Android changes requires a new native build because they add Expo SecureStore.
 
 ## Local checks
 
@@ -40,6 +40,8 @@ From this directory:
 5. Generate a private application key locally, for example `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep it somewhere secure; do not paste it into chat or commit it.
 6. Run `npx wrangler secret put SYNC_ACCESS_KEY` and paste that key into the private prompt.
 7. Enter the deployed HTTPS Worker URL and the application key once in each app's Sync screen. Do not use a Cloudflare account API token as the app key.
+
+Personal account/database bindings can live in ignored `wrangler.local.jsonc`, leaving the shared configuration as a reusable template. When that file exists, target it explicitly for production commands, for example `npm run deploy -- --config wrangler.local.jsonc` and `npm run schema:remote -- --config wrangler.local.jsonc`. Keep it locally for future deployments; it contains resource IDs, not the application key.
 
 The Worker is a single personal history space. Anyone with its application key can read and contribute to that history. Rotate it with the secret command if it is exposed, then update each device's connection. Credentials are kept in Android SecureStore or Electron's OS-backed secure storage; desktop refuses plaintext Linux fallback storage.
 

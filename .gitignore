@@ -44,3 +44,4 @@ yarn-error.*
 cloud-sync/.wrangler/
 cloud-sync/.dev.vars*
 cloud-sync/.env*
+cloud-sync/wrangler.local.jsonc
