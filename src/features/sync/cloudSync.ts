@@ -35,6 +35,12 @@ let client: SyncClient | undefined;
 let busy: Promise<CloudStatus> | undefined;
 let error: string | null = null;
 const listeners = new Set<() => void>();
+const filenameHashes = new Map<string, Promise<string>>();
+function hashFilename(name: string) {
+  if (!filenameHashes.has(name))
+    filenameHashes.set(name, Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, name));
+  return filenameHashes.get(name)!;
+}
 export function onCloudHistoryChanged(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -142,14 +148,15 @@ export async function syncCloud(
         const latestCounters = androidCounters(latest);
         const own = combine(result.local.own, difference(latestCounters, captured));
         const combined = aggregate(result.remote, local!.deviceId, own);
+        // Android stores integer milliseconds. Compare the representation it
+        // can persist, so fractional desktop seconds do not force a rewrite on
+        // every sync. The precise source counters remain intact in the cloud.
+        const candidate = await countersToAndroid(combined, hashFilename);
+        const nativeCandidate = androidCounters(candidate);
         changed =
-          Object.keys(difference(combined, latestCounters)).length > 0 ||
-          Object.keys(difference(latestCounters, combined)).length > 0;
-        const contents = changed
-          ? await countersToAndroid(combined, (name) =>
-              Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, name),
-            )
-          : undefined;
+          Object.keys(difference(nativeCandidate, latestCounters)).length > 0 ||
+          Object.keys(difference(latestCounters, nativeCandidate)).length > 0;
+        const contents = changed ? candidate : undefined;
         return {
           contents,
           state: {

@@ -87,9 +87,9 @@ test('Android joins its existing anchor once, retries after offline failure, and
     await client.sync(
       {
         ...local('ubuntu-device-0000001'),
-        pendingSeed: { baseline: counters(100, 5), androidAnchor: counters(10, 1) },
+        pendingSeed: { baseline: counters(100.000162, 5), androidAnchor: counters(10, 1) },
       },
-      counters(100, 5),
+      counters(100.000162, 5),
       'shared',
       true,
     );
@@ -98,6 +98,9 @@ test('Android joins its existing anchor once, retries after offline failure, and
     await phone.api.syncCloud('android');
     assert.equal((await phone.store.getWrappedSummary('all', '*')).listenedMs, 105_000);
     assert.equal((await phone.store.getWrappedSummary('all', '*')).totalPlays, 5);
+    phone.database.db.exec(
+      "CREATE TRIGGER prevent_rewrite BEFORE DELETE ON tracks BEGIN SELECT RAISE(ABORT,'unchanged rounded history must not be rewritten'); END",
+    );
     await phone.api.syncCloud('android');
     assert.equal((await phone.store.getWrappedSummary('all', '*')).listenedMs, 105_000);
     await phone.store.recordListening([entry(5_000, 1)]);
@@ -110,7 +113,7 @@ test('Android joins its existing anchor once, retries after offline failure, and
     const song = Object.values(all).find(
       (c) => c.meta.kind === 'track' && c.meta.period === 'all',
     )!;
-    assert.equal(song.seconds, 110);
+    assert.ok(Math.abs(song.seconds - 110.000162) < 1e-6);
     assert.equal(song.plays, 6);
     assert.equal(
       Object.values(all).find((c) => c.meta.kind === 'album' && c.meta.period === 'all')!.seconds,
