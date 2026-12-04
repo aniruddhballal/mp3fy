@@ -2014,3 +2014,14 @@ input:focus-visible {
 .wrapped-backup-location > button { width: auto; padding: 8px 12px; }
 .wrapped-actions [aria-label="Save Wrapped backup"] { width: auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 10px; font-weight: 700; }
 .backup-failure { position: fixed; z-index: 20; bottom: 110px; left: 240px; right: 20px; background: #fff; border: 2px solid #000; padding: 16px; font-size: 12px; }
+
+.cloud-sync-panel { padding: 28px; max-width: 1000px; border: 1px solid #000; }
+.cloud-sync-panel h2 { font-size: 36px; letter-spacing: -1px; }
+.cloud-sync-panel p { font-size: 13px; line-height: 1.7; }
+.cloud-sync-panel form { display: grid; gap: 16px; max-width: 640px; margin: 26px 0; }
+.cloud-sync-panel label { display: grid; gap: 8px; font-size: 12px; }
+.cloud-sync-panel input:not([type="radio"]) { padding: 12px; border: 1px solid #000; color: #000; background: #fff; }
+.cloud-sync-panel button { padding: 12px 18px; border: 1px solid #000; background: #000; color: #fff; font-weight: 700; }
+.cloud-sync-panel fieldset { padding: 18px; border: 1px solid #000; margin: 20px 0; }
+.cloud-sync-panel fieldset label { display: flex; align-items: center; margin: 12px 0; }
+.cloud-sync-actions { display: flex; flex-wrap: wrap; gap: 12px; }

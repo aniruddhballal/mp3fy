@@ -1,3 +1,4 @@
+import { validateCounters,type LocalSyncState } from '../../../shared/cloud-sync/protocol';
 import { DatabaseSync } from 'node:sqlite';
 import type { DesktopWrappedState, WrappedTrackTotal, WrappedGroups } from '../wrapped/wrappedState';
 
@@ -81,7 +82,16 @@ export class WrappedDatabase {
     return rows;
   }
 
-  save(state: DesktopWrappedState) {
+  cloudSyncState(): LocalSyncState | undefined {
+    const value = this.db.prepare("SELECT value FROM metadata WHERE key='cloud-sync-state'").get();
+    if (!value) return undefined;
+    const state = JSON.parse(String(value.value)) as LocalSyncState;
+    if (state.version !== 1 || typeof state.deviceId !== 'string') throw new Error('Unsupported cloud sync state.');
+    validateCounters(state.own); validateCounters(state.materialized);
+    return state;
+  }
+
+  save(state: DesktopWrappedState, cloudSync?: LocalSyncState) {
     const next = this.flatten(state);
     const keys: Record<string, string[]> = { archive_track_totals: ['period', 'path'], archive_group_totals: ['category', 'period', 'id'], period_totals: ['period'], source_backups: ['id'], tracks: ['path'], track_totals: ['period', 'path'], day_totals: ['day'], groups: ['category', 'id'], group_totals: ['category', 'period', 'id'] };
     this.db.exec('BEGIN IMMEDIATE');
@@ -96,6 +106,11 @@ export class WrappedDatabase {
         if (next.has(key)) continue;
         const [table, ...values] = JSON.parse(key) as string[];
         this.db.prepare(`DELETE FROM ${table} WHERE ${keys[table].map(column => `${column}=?`).join(' AND ')}`).run(...values);
+      }
+      if (cloudSync) {
+        const serialized = JSON.stringify(cloudSync);
+        const previous = this.db.prepare("SELECT value FROM metadata WHERE key='cloud-sync-state'").get();
+        if (previous?.value !== serialized) this.db.prepare("INSERT OR REPLACE INTO metadata VALUES ('cloud-sync-state',?)").run(serialized);
       }
       this.db.exec("INSERT OR REPLACE INTO metadata VALUES ('initialized','1'); COMMIT");
       this.previous = next;

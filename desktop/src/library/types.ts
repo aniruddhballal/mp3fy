@@ -37,6 +37,7 @@ export type DesktopPlaybackState = {
 };
 
 export type DesktopAppState = {
+  cloudSync?: import('../../../shared/cloud-sync/protocol').LocalSyncState;
   selectedFolderPath: string | null;
   selectedFolderPaths: string[];
   cachedTracks: DesktopTrack[];

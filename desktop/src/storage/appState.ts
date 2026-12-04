@@ -1,3 +1,4 @@
+import { songId } from '../../../shared/cloud-sync/protocol';
 import { parseWrappedBackup } from '../wrapped/backup';
 import { backfillWrappedGroups, inferWrappedFolder } from '../wrapped/backfill';
 import { app } from 'electron';
@@ -9,7 +10,7 @@ import type { DesktopAppState, DesktopPlaylist, DesktopTrack } from '../library/
 import { mediaUriForPath } from '../library/metadata';
 import { isPlaybackMode, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { sanitizeListSorts } from '../library/sort';
-import { EMPTY_WRAPPED_STATE, sanitizeGroups, sanitizeDailyGroups, type DesktopWrappedState } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, sanitizeGroups, sanitizeDailyGroups, type DesktopWrappedState } from '../wrapped/wrappedState';
 import { createBufferedWriter } from './bufferedWriter';
 
 const STATE_FILENAME = 'mp3fy-desktop-state.json';
@@ -32,8 +33,8 @@ const writer = createBufferedWriter<DesktopAppState>(async state => {
   const destination = statePath();
   const temporary = `${destination}.tmp`;
   await mkdir(path.dirname(destination), { recursive: true });
-  wrappedDatabase.save(state.wrapped);
-  const { wrapped: _wrapped, ...settings } = state;
+  wrappedDatabase.save(state.wrapped, state.cloudSync);
+  const { wrapped: _wrapped, cloudSync: _cloudSync, ...settings } = state;
   const serialized = JSON.stringify(settings);
   if (serialized === lastJsonState) return;
   await writeFile(temporary, serialized, 'utf8');
@@ -143,7 +144,7 @@ export async function loadAppState(): Promise<DesktopAppState> {
     const playback = legacy.playback && !legacy.playback.collection
       ? { ...legacy.playback, collection: inferWrappedFolder(legacy.playback.path, legacy.selectedFolderPaths) }
       : legacy.playback;
-    cachedState = { ...legacy, playback, wrapped: enriched };
+    cachedState = { ...legacy, playback, wrapped: enriched, cloudSync: wrappedDatabase.cloudSyncState() };
     return cachedState;
   })();
   return loading;
@@ -169,4 +170,25 @@ function validCollection(value: unknown): import('../wrapped/wrappedState').Wrap
   if (!value || typeof value !== 'object') return null;
   const item = value as import('../wrapped/wrappedState').WrappedCollection;
   return typeof item.id === 'string' && typeof item.name === 'string' && (item.kind === 'folder' || item.kind === 'playlist') ? { id: item.id, name: item.name, kind: item.kind } : null;
+}
+
+export async function commitCloudSync(update: (current: DesktopAppState) => { wrapped: DesktopWrappedState; cloudSync: import('../../../shared/cloud-sync/protocol').LocalSyncState }) {
+  await loadAppState();
+  const result = update(cachedState!);
+  cachedState = { ...cachedState!, ...result };
+  writer.stage(cachedState); historyChanged?.();
+  await writer.flush();
+}
+export async function persistCloudState(cloudSync: import('../../../shared/cloud-sync/protocol').LocalSyncState) {
+  await commitCloudSync(current => ({ wrapped: current.wrapped, cloudSync }));
+}
+export async function recordDesktopListening(event: { track: DesktopTrack; seconds: number; day: string; countedPlay: boolean; source?: import('../wrapped/wrappedState').WrappedCollection | null }) {
+  await loadAppState();
+  const state = cachedState!;
+  if (!validTrack(event.track) || !Number.isFinite(event.seconds) || event.seconds <= 0 || event.seconds > 2 || !/^\d{4}-\d{2}-\d{2}$/.test(event.day)) throw new Error('Invalid listening delta.');
+  const canonical = songId(event.track.path.replace(/\\/g, '/').split('/').pop()!);
+  const track = !state.wrapped.trackTotals[event.track.path] && state.wrapped.trackTotals[canonical] ? { ...event.track, path: canonical } : event.track;
+  cachedState = { ...state, wrapped: recordListening(state.wrapped, track, event.seconds, event.day, !!event.countedPlay, event.source) };
+  writer.stage(cachedState); historyChanged?.();
+  return cachedState.wrapped;
 }

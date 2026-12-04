@@ -1,0 +1,31 @@
+import { desktopCounters } from '../../desktop/src/cloud/codec';
+import { parseWrappedBackup } from '../../desktop/src/wrapped/backup';
+import { maximum,type Counters } from './protocol';
+export function androidCounters(contents:string):Counters {
+  const backup=JSON.parse(contents);
+  const native=desktopCounters(parseWrappedBackup(contents),[]);
+  // Extra album/source counters are carried by new backups without making old
+  // Android versions depend on them. Native time counters remain authoritative.
+  const extra:Counters={};
+  for(const [key,c]of Object.entries((backup.cloudSnapshot??{}) as Counters))if(c.meta.kind==='album'||c.meta.kind==='collection')extra[key]=c;
+  return {...extra,...native};
+}
+export async function countersToAndroid(counters:Counters,hash:(filename:string)=>Promise<string>):Promise<string> {
+  const tracks=new Map<string,{songKey:string;fileName:string;title:string;artist:string;artistKey:string}>();
+  const periods:Array<{grain:string;period:string;songKey:string;listenedMs:number;plays:number}>=[];
+  const days:Array<{period:string;listenedMs:number}>=[],months:Array<{period:string;listenedMs:number}>=[];
+  for(const c of Object.values(counters)) {
+    const {meta,seconds,plays}=c;
+    if(meta.kind==='day') {
+      const row={period:meta.period.slice(meta.period.indexOf(':')+1),listenedMs:Math.round(seconds*1000)};
+      if(meta.period.startsWith('day:'))days.push(row);if(meta.period.startsWith('month:'))months.push(row);continue;
+    }
+    if(meta.kind!=='track')continue;
+    const fileName=meta.fileName??(meta.id.startsWith('file:')?meta.id.slice(5):`mp3fy-${meta.id}.mp3`);
+    const key=await hash(fileName.normalize('NFC').toLowerCase());
+    tracks.set(key,{songKey:key,fileName,title:meta.name,artist:meta.artist??'Unknown Artist',artistKey:(meta.artist??'Unknown Artist').toLocaleLowerCase()});
+    const [grain,period]=meta.period==='all'?['all','*']:meta.period.split(':');
+    periods.push({grain,period,songKey:key,listenedMs:Math.round(seconds*1000),plays});
+  }
+  return JSON.stringify({format:'mp3fy-wrapped',version:1,createdAt:new Date().toISOString(),tracks:[...tracks.values()],periods,days,months,cloudSnapshot:counters});
+}

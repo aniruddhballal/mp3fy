@@ -1,3 +1,5 @@
+import { CloudSyncPanel } from './CloudSyncPanel';
+import { songId } from '../../../shared/cloud-sync/protocol';
 import type { BackupStatus } from '../storage/wrappedBackup';
 import { displayTimestamp } from './datePresentation';
 import { importWrappedHistory } from '../wrapped/importHistory';
@@ -77,6 +79,7 @@ export function App() {
   const [showQueue, setShowQueue] = useState(false);
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
   const [queueDropIndex, setQueueDropIndex] = useState<number | null>(null);
+  const [showSync, setShowSync] = useState(false);
   const [showWrapped, setShowWrapped] = useState(false);
   const [wrappedState, setWrappedState] = useState<DesktopWrappedState>(EMPTY_WRAPPED_STATE);
   const [wrappedPeriod, setWrappedPeriod] = useState<WrappedPeriod>('all');
@@ -117,9 +120,9 @@ export function App() {
   const trackNumberSortAvailable = canSortByTrackNumber(tracksToRender);
   const sortedTracks = useMemo(() => sortTracks(tracksToRender, listSort), [tracksToRender, listSort.field, listSort.direction]);
   const filteredTracks = useMemo(() => filterTracks(sortedTracks, searchQuery), [sortedTracks, searchQuery]);
-  const playCountKey = filteredTracks.map(track => wrappedState.trackTotals[track.path]?.plays ?? 0).join(',');
+  const playCountKey = filteredTracks.map(track => (wrappedState.trackTotals[track.path] ?? wrappedState.trackTotals[songId(track.path.replace(/\\/g, '/').split('/').pop()!)])?.plays ?? 0).join(',');
   const playCounts = useMemo(() => playCountKey ? playCountKey.split(',').map(Number) : [], [playCountKey]);
-  const pageTitle = showHome ? 'Your library' : showWrapped ? 'Wrapped' : activePlaylist?.name ?? (activeFolderPath ? folderDisplayName(activeFolderPath) : 'Your library');
+  const pageTitle = showSync ? 'Sync' : showHome ? 'Your library' : showWrapped ? 'Wrapped' : activePlaylist?.name ?? (activeFolderPath ? folderDisplayName(activeFolderPath) : 'Your library');
   const pageArtwork = showHome || showWrapped ? null : activePlaylist?.imageUri ?? (activeFolderPath ? folderArtwork[activeFolderPath] : null);
   const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
   const today = localDayKey();
@@ -198,7 +201,8 @@ export function App() {
       const result = await desktop.chooseFolder();
       if (result) {
         applyScan(result, true);
-        setShowHome(true);
+        setShowSync(false);
+    setShowHome(true);
         setActiveFolderPath(null);
         setActivePlaylistId(null);
       }
@@ -224,7 +228,8 @@ export function App() {
           .then(artwork => setFolderArtwork(current => ({ ...current, [result.folderPath]: artwork })))
           .catch(() => undefined);
       }
-      setShowHome(true);
+      setShowSync(false);
+    setShowHome(true);
       setShowWrapped(false);
       setActiveFolderPath(null);
       setActivePlaylistId(null);
@@ -263,7 +268,8 @@ export function App() {
     setTracks(nextTracks);
     if (activeFolderPath === folderToRemove) {
       setActiveFolderPath(null);
-      setShowHome(true);
+      setShowSync(false);
+    setShowHome(true);
     }
     setFolderArtwork((current) => {
       const next = { ...current };
@@ -432,6 +438,7 @@ export function App() {
     setPlaylists(nextPlaylists);
     setActivePlaylistId(nextPlaylist.id);
     setActiveFolderPath(null);
+    setShowSync(false);
     setShowHome(false);
     setShowWrapped(false);
     setAddingTracks(true);
@@ -485,6 +492,7 @@ export function App() {
   }, [activePlaylist, playlists, persistState]);
 
   const openHome = () => {
+    setShowSync(false);
     setShowHome(true);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -494,6 +502,7 @@ export function App() {
   };
 
   const openFolder = (folderPath: string) => {
+    setShowSync(false);
     setShowHome(false);
     setShowWrapped(false);
     setActivePlaylistId(null);
@@ -503,6 +512,7 @@ export function App() {
   };
 
   const openPlaylist = (playlistIdToOpen: string) => {
+    setShowSync(false);
     setShowHome(false);
     setShowWrapped(false);
     setActiveFolderPath(null);
@@ -634,14 +644,20 @@ export function App() {
     const countedPlay = !session.countedPlay && session.seconds + delta >= 30;
     session.seconds += delta;
     if (countedPlay) session.countedPlay = true;
-    const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay, playbackCollection.current);
-    setWrappedState(nextWrappedState);
-    persistState({ wrapped: nextWrappedState });
+    if (desktop.recordListening) {
+      void desktop.recordListening({ track: currentTrack, seconds: delta, day: localDayKey(), countedPlay, source: playbackCollection.current }).then(state => {
+        appState.current = { ...appState.current, wrapped: state }; setWrappedState(state);
+      }).catch(() => setError('Listening history could not be saved.'));
+    } else {
+      const nextWrappedState = recordListening(wrappedState, currentTrack, delta, localDayKey(), countedPlay, playbackCollection.current);
+      setWrappedState(nextWrappedState); persistState({ wrapped: nextWrappedState });
+    }
     if (Date.now() - lastPositionSave.current < 1000) return;
     lastPositionSave.current = Date.now();
     savePlayback(currentTrack, audio.currentTime);
   };
 
+  useEffect(() => desktop.onWrappedChanged?.(state => { appState.current = { ...appState.current, wrapped: state }; setWrappedState(state); }), [desktop]);
   useEffect(() => desktop.onBackupStatus?.(setBackupStatus), [desktop]);
   const chooseBackupFolder = async () => {
     setBackupBusy(true);
@@ -763,11 +779,12 @@ export function App() {
         <nav className="playlist-nav" aria-label="Library and playlists">
           <button className={showHome ? 'nav-item active' : 'nav-item'} type="button" onClick={openHome}><Icon name="home" size={15} /><span>HOME</span></button>
           {playlists.map((playlist) => (
-            <button className={!showHome && !showWrapped && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
+            <button className={!showHome && !showWrapped && !showSync && activePlaylist?.id === playlist.id ? 'nav-item active' : 'nav-item'} key={playlist.id} type="button" onClick={() => openPlaylist(playlist.id)}>
               <Icon name="music" size={15} /><span>{playlist.name}</span>
             </button>
           ))}
-          <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}><Icon name="timer" size={15} /><span>WRAPPED</span></button>
+          <button className={showWrapped ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowSync(false); setShowHome(false); setShowWrapped(true); setActivePlaylistId(null); setActiveFolderPath(null); setAddingTracks(false); }}><Icon name="timer" size={15} /><span>WRAPPED</span></button>
+          <button className={showSync ? 'nav-item active' : 'nav-item'} type="button" onClick={() => { setShowSync(true); setShowHome(false); setShowWrapped(false); setActivePlaylistId(null); setActiveFolderPath(null); }}><Icon name="repeat" size={15} /><span>SYNC</span></button>
         </nav>
         <div className="sidebar-actions">
           <button className="icon-action" type="button" onClick={createPlaylist} aria-label="Create playlist" title="Create playlist"><Icon name="music" /><Icon name="add" /><span>Playlist</span></button>
@@ -795,7 +812,7 @@ export function App() {
 
         <div className={showQueue || showLyrics ? 'workspace-layout with-context' : 'workspace-layout'}>
           <section className="content-view">
-          {showHome ? (
+          {showSync ? <CloudSyncPanel /> : showHome ? (
         <section className="home-panel">
           <p className="section-heading">YOUR PLAYLISTS</p>
           {playlists.length ? <div className="playlist-home-list">{playlists.map((playlist) => <button className="playlist-home-row" type="button" key={playlist.id} onClick={() => openPlaylist(playlist.id)}><span className="playlist-home-art">{playlist.imageUri ? <img src={playlist.imageUri} alt="" /> : '♫'}</span><span><strong>{playlist.name}</strong><small>{playlist.trackPaths.length} SONGS</small></span></button>)}</div> : <p className="home-empty">No playlists yet. Use the <span className="inline-icon">♫+</span> action to create one.</p>}

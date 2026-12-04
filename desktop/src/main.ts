@@ -1,9 +1,10 @@
+import { DesktopCloudSync } from './cloud/service';
 import { WrappedBackupService } from './storage/wrappedBackup';
 import { importWrappedHistory } from './wrapped/importHistory';
 import { existsSync } from 'node:fs';
 import { useSoftwareRendering } from './graphicsPolicy';
 import { thumbnail } from './library/thumbnail';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'electron';
+import { app, safeStorage, BrowserWindow, dialog, globalShortcut, ipcMain, protocol } from 'electron';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadTrackDetails, loadTrackArtwork } from './library/metadata';
@@ -11,7 +12,7 @@ import { scanFolder, scanSubfolders } from './library/scanFolder';
 import { fetchLyrics } from './lyrics/lyrics';
 import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
-import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged } from './storage/appState';
+import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged, commitCloudSync, persistCloudState, recordDesktopListening } from './storage/appState';
 import { platformDefaults } from './platformDefaults';
 
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
@@ -58,6 +59,15 @@ async function initializePlatformDefaults() {
     await mkdir(defaults.wrappedFolder, { recursive: true });
     if (!(await backups().getStatus()).folder) await backups().configure(defaults.wrappedFolder);
   } catch (error) { console.error(`Could not configure the default Windows Wrapped folder ${defaults.wrappedFolder}:`, error); }
+}
+
+let cloudService: DesktopCloudSync;
+function cloud() {
+  return cloudService ??= new DesktopCloudSync(path.join(app.getPath('userData'), 'mp3fy-cloud-connection.json'), {
+    available: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    encrypt: key => safeStorage.encryptString(key).toString('base64'),
+    decrypt: encrypted => safeStorage.decryptString(Buffer.from(encrypted, 'base64')),
+  }, loadAppState, commitCloudSync, persistCloudState, () => backups().save(), wrapped => mainWindow?.webContents.send('wrapped:changed', wrapped));
 }
 
 const createWindow = () => {
@@ -166,7 +176,12 @@ ipcMain.handle('library:choose-image', async () => {
   return `data:${mime};base64,${(await readFile(filePath)).toString('base64')}`;
 });
 
-ipcMain.handle('app:get-state', () => loadAppState());
+ipcMain.handle('app:get-state', async () => { const { cloudSync: _private, ...state } = await loadAppState(); return state; });
+ipcMain.handle('wrapped:listen', async (_event, value) => { await requireBackupFolder(); return recordDesktopListening(value); });
+ipcMain.handle('cloud:status', () => cloud().status());
+ipcMain.handle('cloud:configure', async (_event, value) => { await requireBackupFolder(); return cloud().configure(value.url, value.key, value.deviceName); });
+ipcMain.handle('cloud:sync', async (_event, value) => { await requireBackupFolder(); if (!['shared','independent','android'].includes(value.mode)) throw new Error('Invalid linking mode'); return cloud().sync(value.mode, !!value.seed); });
+ipcMain.handle('cloud:disconnect', () => cloud().disconnect());
 ipcMain.handle('app:save-state-patch', async (_event, state: unknown) => { await requireBackupFolder(); await saveAppState(state); });
 ipcMain.handle('app:save-state', async (_event, state: unknown) => { await requireBackupFolder(); await saveAppState(state); });
 
@@ -208,6 +223,9 @@ app.whenReady().then(async () => {
     return serveMedia(request);
   });
   createWindow();
+  const cloudTimer = setInterval(() => { void cloud().automatic().catch(() => undefined); }, 60000);
+  cloudTimer.unref();
+  void cloud().automatic().catch(() => undefined);
   globalShortcut.register('MediaPlayPause', () => mainWindow?.webContents.send('playback:shortcut', 'toggle'));
   globalShortcut.register('MediaNextTrack', () => mainWindow?.webContents.send('playback:shortcut', 'next'));
   globalShortcut.register('MediaPreviousTrack', () => mainWindow?.webContents.send('playback:shortcut', 'previous'));

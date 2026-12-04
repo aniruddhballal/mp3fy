@@ -19,6 +19,16 @@ contextBridge.exposeInMainWorld('mp3fyDesktop', {
   getState: () => ipcRenderer.invoke('app:get-state') as Promise<DesktopAppState>,
   saveState: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state', state) as Promise<void>,
   saveStatePatch: (state: Partial<DesktopAppState>) => ipcRenderer.invoke('app:save-state-patch', state) as Promise<void>,
+  recordListening: (event: unknown) => ipcRenderer.invoke('wrapped:listen', event),
+  cloudStatus: () => ipcRenderer.invoke('cloud:status'),
+  configureCloud: (value: unknown) => ipcRenderer.invoke('cloud:configure', value),
+  syncCloud: (value: unknown) => ipcRenderer.invoke('cloud:sync', value),
+  disconnectCloud: () => ipcRenderer.invoke('cloud:disconnect'),
+  onWrappedChanged: (callback: (state: import('./wrapped/wrappedState').DesktopWrappedState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: import('./wrapped/wrappedState').DesktopWrappedState) => callback(state);
+    ipcRenderer.on('wrapped:changed', listener);
+    return () => ipcRenderer.removeListener('wrapped:changed', listener);
+  },
   getBackupStatus: () => ipcRenderer.invoke('wrapped:backup-status'),
   chooseBackupFolder: () => ipcRenderer.invoke('wrapped:choose-backup-folder'),
   onBackupStatus: (callback: (status: import('./storage/wrappedBackup').BackupStatus) => void) => {

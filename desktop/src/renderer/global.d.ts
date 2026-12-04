@@ -17,6 +17,12 @@ declare global {
       getState: () => Promise<DesktopAppState>;
       saveState: (state: Partial<DesktopAppState>) => Promise<void>;
       saveStatePatch?: (state: Partial<DesktopAppState>) => Promise<void>;
+      recordListening?: (event: unknown) => Promise<import('../wrapped/wrappedState').DesktopWrappedState>;
+      cloudStatus?: () => Promise<import('../cloud/service').CloudStatus>;
+      configureCloud?: (value: {url:string;key:string;deviceName:string}) => Promise<import('../cloud/service').CloudStatus>;
+      syncCloud?: (value: {mode:import('../../../shared/cloud-sync/protocol').JoinMode;seed:boolean}) => Promise<import('../cloud/service').CloudStatus>;
+      disconnectCloud?: () => Promise<import('../cloud/service').CloudStatus>;
+      onWrappedChanged?: (callback: (state: import('../wrapped/wrappedState').DesktopWrappedState) => void) => () => void;
       getBackupStatus?: () => Promise<import('../storage/wrappedBackup').BackupStatus>;
       chooseBackupFolder?: () => Promise<import('../storage/wrappedBackup').BackupStatus | null>;
       onBackupStatus?: (callback: (status: import('../storage/wrappedBackup').BackupStatus) => void) => () => void;
