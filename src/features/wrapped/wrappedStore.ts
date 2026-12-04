@@ -1,3 +1,4 @@
+import { validateCounters, validateLocalSyncState, counterKey, type Counters, type LocalSyncState } from '../../../shared/cloud-sync/protocol';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 
@@ -9,6 +10,8 @@ export type ListeningEntry = {
   day: string;
   listenedMs: number;
   plays: number;
+  album?: string;
+  source?: { name: string; kind: 'folder' | 'playlist' };
 };
 
 export type WrappedPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
@@ -147,6 +150,7 @@ type WrappedBackup = {
   periods: BackupPeriod[];
   days: BackupTotal[];
   months: BackupTotal[];
+  cloudSnapshot?: Counters;
 };
 
 function nonnegativeInteger(value: unknown): value is number {
@@ -189,6 +193,7 @@ async function parseWrappedBackup(contents: string): Promise<WrappedBackup> {
       seen.add(row.period);
     }
   }
+  if (data.cloudSnapshot !== undefined) validateCounters(data.cloudSnapshot);
   return data as WrappedBackup;
 }
 
@@ -204,6 +209,8 @@ async function openStore(): Promise<SQLiteDatabase> {
       await db.execAsync(`
         PRAGMA journal_mode = WAL;
         PRAGMA foreign_keys = ON;
+        CREATE TABLE IF NOT EXISTS sync_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS cloud_groups (counter_key TEXT PRIMARY KEY, seconds REAL NOT NULL, metadata TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS tracks (
           id INTEGER PRIMARY KEY,
           song_key TEXT NOT NULL UNIQUE,
@@ -299,6 +306,18 @@ export async function recordListening(entries: ListeningEntry[]): Promise<void> 
     await pruneExpiredRankings(db);
     await db.withExclusiveTransactionAsync(async (txn) => {
       for (const entry of valid) {
+        if (entry.listenedMs > 0) {
+          const periods = ['all', `day:${entry.day}`, `week:${weekStart(entry.day)}`, `month:${monthlyKey(entry.day)}`, `year:${yearlyKey(entry.day)}`];
+          for (const period of periods) {
+            const add = async (kind: 'album' | 'collection', name: string, collectionKind?: 'folder' | 'playlist') => {
+              const meta = { kind, period, id: kind === 'album' ? name.trim().toLowerCase() : `${collectionKind}:${name.normalize('NFC').toLowerCase()}`, name, ...(collectionKind ? { collectionKind } : {}) };
+              const key = counterKey(meta);
+              await txn.runAsync('INSERT INTO cloud_groups(counter_key,seconds,metadata) VALUES (?,?,?) ON CONFLICT(counter_key) DO UPDATE SET seconds=seconds+excluded.seconds,metadata=excluded.metadata', key, Math.round(entry.listenedMs) / 1000, JSON.stringify(meta));
+            };
+            if (entry.album?.trim()) await add('album', entry.album);
+            if (entry.source?.name.trim()) await add('collection', entry.source.name, entry.source.kind);
+          }
+        }
         const displayArtist = primaryArtist(entry.artist);
         const key = await songKey(entry.fileName);
         await txn.runAsync(`
@@ -453,31 +472,45 @@ export async function getWrappedStartPeriod(): Promise<string | null> {
   return month && (!day || month < day.slice(0, 7)) ? month : day ?? month;
 }
 
+async function readBackup(txn: SQLiteDatabase): Promise<WrappedBackup> {
+  const extra = await txn.getFirstAsync<{ value: string }>("SELECT value FROM sync_metadata WHERE key='snapshot'");
+  const snapshot: Counters = extra ? JSON.parse(extra.value) : {};
+  for (const row of await txn.getAllAsync<{ counter_key: string; seconds: number; metadata: string }>('SELECT counter_key,seconds,metadata FROM cloud_groups ORDER BY counter_key')) snapshot[row.counter_key] = { seconds: row.seconds, plays: 0, meta: JSON.parse(row.metadata) };
+  return {
+    format: 'mp3fy-wrapped', version: 1, createdAt: new Date().toISOString(),
+    tracks: await txn.getAllAsync<BackupTrack>('SELECT song_key AS songKey, file_name AS fileName, title, artist, artist_key AS artistKey FROM tracks ORDER BY song_key'),
+    periods: await txn.getAllAsync<BackupPeriod>('SELECT p.grain, p.period, t.song_key AS songKey, p.listened_ms AS listenedMs, p.plays FROM period_stats p JOIN tracks t ON t.id=p.track_id ORDER BY p.grain,p.period,t.song_key'),
+    days: await txn.getAllAsync<BackupTotal>('SELECT day AS period, listened_ms AS listenedMs FROM day_totals ORDER BY day'),
+    months: await txn.getAllAsync<BackupTotal>('SELECT month AS period, listened_ms AS listenedMs FROM month_totals ORDER BY month'),
+    ...(Object.keys(snapshot).length ? { cloudSnapshot: snapshot } : {}),
+  };
+}
+
+async function writeBackup(txn: SQLiteDatabase, backup: WrappedBackup): Promise<void> {
+  await txn.execAsync('DELETE FROM period_stats; DELETE FROM tracks; DELETE FROM day_totals; DELETE FROM month_totals; DELETE FROM cloud_groups;');
+  for (const track of backup.tracks) {
+    await txn.runAsync('INSERT INTO tracks (song_key,file_name,title,artist,artist_key) VALUES (?,?,?,?,?)',track.songKey,track.fileName,track.title,primaryArtist(track.artist),primaryArtistKey(track.artist));
+  }
+  const rows = await txn.getAllAsync<{ id: number; song_key: string }>('SELECT id,song_key FROM tracks');
+  const ids = new Map(rows.map(row => [row.song_key,row.id]));
+  for (const row of backup.periods) await txn.runAsync('INSERT INTO period_stats (grain,period,track_id,listened_ms,plays) VALUES (?,?,?,?,?)',row.grain,row.period,ids.get(row.songKey)!,row.listenedMs,row.plays);
+  for (const row of backup.days) await txn.runAsync('INSERT INTO day_totals (day,listened_ms) VALUES (?,?)',row.period,row.listenedMs);
+  for (const row of backup.months) await txn.runAsync('INSERT INTO month_totals (month,listened_ms) VALUES (?,?)',row.period,row.listenedMs);
+  const legacy: Counters = {};
+  for (const [key,counter] of Object.entries(backup.cloudSnapshot ?? {})) {
+    if (counter.meta.kind === 'album' || counter.meta.kind === 'collection') await txn.runAsync('INSERT INTO cloud_groups(counter_key,seconds,metadata) VALUES (?,?,?)',key,counter.seconds,JSON.stringify(counter.meta));
+    else if (counter.meta.kind === 'track' && counter.meta.id.startsWith('legacy:')) legacy[key] = counter;
+  }
+  if (Object.keys(legacy).length) await txn.runAsync("INSERT OR REPLACE INTO sync_metadata VALUES ('snapshot',?)",JSON.stringify(legacy));
+  else await txn.runAsync("DELETE FROM sync_metadata WHERE key='snapshot'");
+}
+
 export async function exportWrappedBackup(): Promise<string> {
   let contents = '';
   await enqueueWrite(async () => {
     const db = await openStore();
     await pruneExpiredRankings(db);
-    let backup: WrappedBackup | null = null;
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      backup = {
-        format: 'mp3fy-wrapped',
-        version: 1,
-        createdAt: new Date().toISOString(),
-        tracks: await txn.getAllAsync<BackupTrack>(`
-        SELECT song_key AS songKey, file_name AS fileName, title, artist, artist_key AS artistKey
-        FROM tracks ORDER BY song_key
-      `),
-        periods: await txn.getAllAsync<BackupPeriod>(`
-        SELECT p.grain, p.period, t.song_key AS songKey, p.listened_ms AS listenedMs, p.plays
-        FROM period_stats p JOIN tracks t ON t.id = p.track_id
-        ORDER BY p.grain, p.period, t.song_key
-      `),
-        days: await txn.getAllAsync<BackupTotal>('SELECT day AS period, listened_ms AS listenedMs FROM day_totals ORDER BY day'),
-        months: await txn.getAllAsync<BackupTotal>('SELECT month AS period, listened_ms AS listenedMs FROM month_totals ORDER BY month'),
-      };
-    });
-    contents = JSON.stringify(backup);
+    await db.withExclusiveTransactionAsync(async txn => { contents = JSON.stringify(await readBackup(txn)); });
   });
   return contents;
 }
@@ -486,26 +519,41 @@ export async function restoreWrappedBackup(contents: string): Promise<void> {
   const backup = await parseWrappedBackup(contents);
   await enqueueWrite(async () => {
     const db = await openStore();
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      await txn.execAsync('DELETE FROM period_stats; DELETE FROM tracks; DELETE FROM day_totals; DELETE FROM month_totals;');
-      for (const track of backup.tracks) {
-        await txn.runAsync(`INSERT INTO tracks (song_key, file_name, title, artist, artist_key) VALUES (?, ?, ?, ?, ?)`,
-          track.songKey, track.fileName, track.title, primaryArtist(track.artist), primaryArtistKey(track.artist));
-      }
-      const savedTracks = await txn.getAllAsync<{ id: number; song_key: string }>('SELECT id, song_key FROM tracks');
-      const ids = new Map(savedTracks.map((track) => [track.song_key, track.id]));
-      for (const row of backup.periods) {
-        await txn.runAsync(`INSERT INTO period_stats (grain, period, track_id, listened_ms, plays) VALUES (?, ?, ?, ?, ?)`,
-          row.grain, row.period, ids.get(row.songKey) as number, row.listenedMs, row.plays);
-      }
-      for (const row of backup.days) {
-        await txn.runAsync('INSERT INTO day_totals (day, listened_ms) VALUES (?, ?)', row.period, row.listenedMs);
-      }
-      for (const row of backup.months) {
-        await txn.runAsync('INSERT INTO month_totals (month, listened_ms) VALUES (?, ?)', row.period, row.listenedMs);
-      }
+    await db.withExclusiveTransactionAsync(async txn => {
+      await writeBackup(txn,backup);
+      // A portable backup never transfers another installation's identity.
+      await txn.runAsync("DELETE FROM sync_metadata WHERE key='device'");
     });
     prunedForDay = null;
     await pruneExpiredRankings(db);
+  });
+}
+
+export async function readCloudSyncState(): Promise<LocalSyncState | undefined> {
+  let state: LocalSyncState | undefined;
+  await enqueueWrite(async () => {
+    const row = await (await openStore()).getFirstAsync<{ value: string }>("SELECT value FROM sync_metadata WHERE key='device'");
+    if (row) { const parsed: unknown = JSON.parse(row.value); validateLocalSyncState(parsed); state = parsed; }
+  });
+  return state;
+}
+
+export async function checkpointCloudSyncState(state: LocalSyncState): Promise<void> {
+  validateLocalSyncState(state);
+  await enqueueWrite(async () => { await (await openStore()).runAsync("INSERT OR REPLACE INTO sync_metadata VALUES ('device',?)",JSON.stringify(state)); });
+}
+
+/** Listening writes and the merged history/marker share this queue and transaction. */
+export async function commitCloudMerge(update: (current: string) => Promise<{ contents?: string; state: LocalSyncState }>): Promise<void> {
+  await enqueueWrite(async () => {
+    const db = await openStore();
+    await db.withExclusiveTransactionAsync(async txn => {
+      const result = await update(JSON.stringify(await readBackup(txn)));
+      const backup = result.contents === undefined ? undefined : await parseWrappedBackup(result.contents);
+      validateLocalSyncState(result.state);
+      if (backup) await writeBackup(txn,backup);
+      await txn.runAsync("INSERT OR REPLACE INTO sync_metadata VALUES ('device',?)",JSON.stringify(result.state));
+    });
+    prunedForDay = null;
   });
 }

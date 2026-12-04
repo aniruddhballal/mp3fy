@@ -20,9 +20,10 @@ type UseWrappedTrackingOptions = {
   currentMetadataRef: MutableRefObject<TrackMetadata | null>;
   metadataCache: ReadonlyMap<string, TrackMetadata>;
   onHistoryChanged: () => void;
+  listeningSource?: (track: Track) => { name: string; kind: 'folder' | 'playlist' };
 };
 
-export function useWrappedTracking({ player, queue, currentTrack, currentMetadataRef, metadataCache, onHistoryChanged }: UseWrappedTrackingOptions) {
+export function useWrappedTracking({ player, queue, currentTrack, currentMetadataRef, metadataCache, onHistoryChanged, listeningSource }: UseWrappedTrackingOptions) {
   const trackerRef = useRef<ListeningTracker | null>(null);
   if (!trackerRef.current) {
     trackerRef.current = new ListeningTracker(async (entries) => {
@@ -37,14 +38,14 @@ export function useWrappedTracking({ player, queue, currentTrack, currentMetadat
     const track = queue[index] ?? currentTrack;
     const metadata = track?.uri === currentTrack?.uri ? currentMetadataRef.current : track ? metadataCache.get(track.uri) : null;
     tracker.observe({
-      track: track ? { uri: track.uri, fileName: track.name, title: metadata?.title || fallbackMetadata(track).title, artist: metadata?.artist || fallbackMetadata(track).artist } : null,
+      track: track ? { uri: track.uri, fileName: track.name, title: metadata?.title || fallbackMetadata(track).title, artist: metadata?.artist || fallbackMetadata(track).artist, album: metadata?.album, source: listeningSource?.(track) } : null,
       positionSeconds: currentTime,
       durationSeconds: duration,
       playing,
       buffering,
       atMs: Date.now(),
     });
-  }, [currentMetadataRef, currentTrack, metadataCache, player, queue, tracker]);
+  }, [currentMetadataRef, currentTrack, metadataCache, player, queue, tracker, listeningSource]);
 
   useEffect(() => {
     void initializeWrappedStore().catch(() => undefined);

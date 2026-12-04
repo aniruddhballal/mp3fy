@@ -19,6 +19,7 @@ export type SavedPlayback = {
 
 export type Screen =
   | { kind: 'folders' }
+  | { kind: 'sync' }
   | { kind: 'songs'; folderUri: string }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'player'; returnTo: 'folders' | 'songs' | 'playlist'; folderUri?: string; playlistId?: string }

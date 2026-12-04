@@ -1,3 +1,5 @@
+import { CloudSyncScreen } from './screens/CloudSyncScreen';
+import { automaticCloudSync, onCloudHistoryChanged } from './features/sync/cloudSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
@@ -81,6 +83,7 @@ function Mp3fyApp() {
     currentTrack,
     currentMetadataRef,
     metadataCache,
+    listeningSource: track => { const playlist = playlists.find(item => item.id === activePlaylistId); return playlist ? { kind: 'playlist', name: playlist.name } : { kind: 'folder', name: track.folderName }; },
     onHistoryChanged: () => setWrappedRevision((revision) => revision + 1),
   });
   const { currentMetadata, setCurrentMetadata, currentArtwork, setCurrentArtwork, isArtworkLoading, setIsArtworkLoading, loadArtwork } = useTrackArtwork({ player, tracker, artworkCache, metadataCache });
@@ -91,6 +94,19 @@ function Mp3fyApp() {
     await tracker.flush();
     return saveAndVerifyWrappedBackup();
   }, [observePlayback, tracker]);
+
+  const beforeCloudSync = useCallback(async () => { observePlayback(); await tracker.flush(); }, [observePlayback, tracker]);
+  const beforeCloudSyncRef = useRef(beforeCloudSync);
+  beforeCloudSyncRef.current = beforeCloudSync;
+  useEffect(() => onCloudHistoryChanged(() => setWrappedRevision(value => value + 1)), []);
+  useEffect(() => {
+    if (!isWrappedBackupReady) return;
+    const sync = () => { void automaticCloudSync(() => beforeCloudSyncRef.current()).catch(() => undefined); };
+    sync();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') sync(); }, 60_000);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') sync(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [isWrappedBackupReady]);
 
   const selectWrappedBackupFolder = useCallback(async () => {
     setIsBackupSetupBusy(true);
@@ -365,10 +381,12 @@ function Mp3fyApp() {
             <SongsScreen key={selectedFolder.uri} folder={selectedFolder} tracks={selectedFolderTracks} currentTrack={currentTrack} currentMetadata={currentMetadata} metadataCache={metadataCache} artworkCache={artworkCache} isScanning={scanningFolderUris.has(selectedFolder.uri)} playing={screen.kind === 'songs' && status.playing} onPlayTrack={(track) => { setActivePlaylistId(null); playTrack(track); }} onOpenQueue={openQueue} />
           </View> : null}
           {screen.kind === 'folders' ? (
-            <FoldersScreen folders={folderCounts} playlists={playlists} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onCreatePlaylist={() => setCreatingPlaylist(true)} onOpenPlaylist={(playlistId) => setScreen({ kind: 'playlist', playlistId })} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} />
+            <FoldersScreen folders={folderCounts} playlists={playlists} tracksCount={tracks.length} hasQueue={Boolean(currentTrack)} isScanning={isScanning} scanningFolderUris={scanningFolderUris} notice={notice} onAddFolder={addFolder} onCreatePlaylist={() => setCreatingPlaylist(true)} onOpenPlaylist={(playlistId) => setScreen({ kind: 'playlist', playlistId })} onOpenFolder={openFolder} onLongPressFolder={setFolderActions} onOpenWrapped={openWrapped} onOpenQueue={openQueue} onOpenSync={() => setScreen({ kind: 'sync' })} />
           ) : screen.kind === 'playlist' && selectedPlaylist ? (
             <CustomPlaylistScreen key={selectedPlaylist.id} playlist={selectedPlaylist} tracks={tracks} artworkCache={artworkCache} onRename={(name) => updatePlaylist(selectedPlaylist.id, { name })} onPickImage={() => { void pickImage(selectedPlaylist.id).catch(() => setNotice('Could not use that image.')); }} onAdd={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: [...selectedPlaylist.trackUris, uri] })} onRemove={(uri) => updatePlaylist(selectedPlaylist.id, { trackUris: selectedPlaylist.trackUris.filter((item) => item !== uri) })} onMove={(from, to) => updatePlaylist(selectedPlaylist.id, { trackUris: movePlaylistSong(selectedPlaylist.trackUris, from, to) })} onDelete={() => { removePlaylist(selectedPlaylist.id); setScreen({ kind: 'folders' }); }} onPlay={(index) => playPlaylist(selectedPlaylist.id, index)} />
-          ) : screen.kind === 'songs' ? null : screen.kind === 'wrapped' ? (
+          ) : screen.kind === 'songs' ? null : screen.kind === 'sync' ? (
+            <CloudSyncScreen onBack={() => setScreen({ kind: 'folders' })} beforeSync={beforeCloudSync} />
+          ) : screen.kind === 'wrapped' ? (
             <WrappedScreen revision={wrappedRevision} tracks={tracks} onBack={closeWrapped} onSaveBackup={saveWrappedBackup} />
           ) : screen.kind === 'queue' && queueCurrentRow ? (
             <QueueScreen current={queueCurrentRow} upcoming={upcomingRows} playing={status.playing} onBack={closeQueue} onMove={reorderUpcoming} onRemove={removeUpcoming} onClear={clearUpcoming} />

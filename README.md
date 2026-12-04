@@ -63,6 +63,12 @@ The full-screen player has a **LYRICS** action beside the current song title. Ly
 
 The current Android release is version `1.7.7` (`versionCode` `85`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
 
+## Optional cross-device sync (source preview)
+
+Android and desktop now include an optional **Sync** screen for a private Cloudflare Worker + D1 backend. Once linked, it combines each device's listening contributions without recounting downloaded history, keeps offline listening locally, and preserves the separate external JSON backup. New Android listening also records album and playlist/folder duration for shared rankings. This integration is locally tested but is not yet deployed or verified on a physical phone; the Android native dependency requires a new APK build.
+
+See [Cloud sync setup and first-link choices](cloud-sync/README.md) before connecting existing history. Initialize from the desktop that already contains the combined history, then link the original imported phone using its Android-history option. Cloud sync covers Wrapped statistics; it does not transfer music files or playlist definitions.
+
 ## mp3fy Wrapped
 
 Wrapped records actual listening time while a track advances. A play counts once a listening session reaches 30 seconds, matching Spotify's published song-stream threshold. Paused time and jumps from seeking are excluded. Tracking starts with version 1.5.0; earlier listening cannot be recovered retroactively.
@@ -204,7 +210,7 @@ These host tests do not verify a particular car's hardware or firmware. For Ucon
 
 ## Privacy and storage access
 
-Both apps read local MP3s from selected folders; Wrapped history stays local unless the user copies or shares a backup. Lyrics are requested from LRCLIB only when opened. Wrapped exports contain listening history, not the MP3 files or custom playlist definitions.
+Both apps read local MP3s from selected folders; Wrapped history stays local unless the user copies or shares a backup or explicitly enables private cloud sync. Lyrics are requested from LRCLIB only when opened. Wrapped exports contain listening history, not the MP3 files or custom playlist definitions.
 
 The Android app uses Android's user-controlled folder picker so the user chooses exactly which directories `mp3fy` can read. It scans only those selected directory trees and plays only local files. It does not edit the MP3 files.
 

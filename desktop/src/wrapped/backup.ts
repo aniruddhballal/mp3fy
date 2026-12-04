@@ -1,3 +1,4 @@
+import { validateCounters, type Counters } from '../../../shared/cloud-sync/protocol';
 import { sanitizeGroups, sanitizeDailyGroups, mergeGroups, mergeDailyGroups, snapshotForPeriod } from './wrappedState';
 import type { DesktopWrappedState, WrappedTrackTotal } from './wrappedState';
 
@@ -16,6 +17,7 @@ type AndroidWrappedBackup = {
   periods: Array<{ grain: string; period: string; songKey: string; listenedMs: number; plays: number }>;
   days: Array<{ period: string; listenedMs: number }>;
   months?: Array<{ period: string; listenedMs: number }>;
+  cloudSnapshot?: Counters;
 };
 
 function validNumber(value: unknown): value is number {
@@ -146,7 +148,24 @@ function importAndroidBackup(value: AndroidWrappedBackup): DesktopWrappedState {
     if (Math.abs(Object.values(recovered).reduce((sum, item) => sum + item.listeningSeconds, 0) - missing[0][1].listeningSeconds) < 0.01) missing[0][1].trackTotals = recovered;
   }
   const importId = `android-v1:${value.createdAt}`;
-  return { trackTotals, dailySeconds, dailyTrackTotals, archivedPeriods, importId, sourceBackups: { [importId]: JSON.stringify(value) } };
+  const result: DesktopWrappedState = { trackTotals, dailySeconds, dailyTrackTotals, archivedPeriods, importId, sourceBackups: { [importId]: JSON.stringify(value) } };
+  // New Android backups carry the additional desktop rankings. Old v1 files
+  // remain valid and follow the existing metadata backfill path.
+  if (value.cloudSnapshot !== undefined) {
+    validateCounters(value.cloudSnapshot);
+    result.albumTotals = {}; result.collectionTotals = {};
+    result.dailyAlbumTotals = {}; result.dailyCollectionTotals = {};
+    for (const { meta, seconds } of Object.values(value.cloudSnapshot)) {
+      if (meta.kind !== 'album' && meta.kind !== 'collection') continue;
+      const day = meta.period.startsWith('day:') ? meta.period.slice(4) : null;
+      const archive = meta.period !== 'all' && !day ? (archivedPeriods[meta.period] ??= { trackTotals: {}, listeningSeconds: 0 }) : null;
+      const groups = meta.kind === 'album'
+        ? day ? (result.dailyAlbumTotals[day] ??= {}) : archive ? (archive.albumTotals ??= {}) : result.albumTotals
+        : day ? (result.dailyCollectionTotals[day] ??= {}) : archive ? (archive.collectionTotals ??= {}) : result.collectionTotals;
+      groups[meta.id] = { name: meta.name, listeningSeconds: seconds, ...(meta.collectionKind ? { kind: meta.collectionKind } : {}) };
+    }
+  }
+  return result;
 }
 
 export function exportWrappedBackup(state: DesktopWrappedState, createdAt = new Date().toISOString()): string {

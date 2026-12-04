@@ -1,41 +1,6 @@
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const { DatabaseSync } = require('node:sqlite');
-const typescript = require('typescript');
-
-class TestDatabase {
-  constructor() { this.db = new DatabaseSync(':memory:'); }
-  async execAsync(sql) { this.db.exec(sql); }
-  async runAsync(sql, ...args) { this.db.prepare(sql).run(...(Array.isArray(args[0]) ? args[0] : args)); }
-  async getFirstAsync(sql, ...args) { return this.db.prepare(sql).get(...(Array.isArray(args[0]) ? args[0] : args)) ?? null; }
-  async getAllAsync(sql, ...args) { return this.db.prepare(sql).all(...(Array.isArray(args[0]) ? args[0] : args)); }
-  async withExclusiveTransactionAsync(task) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try { await task(this); this.db.exec('COMMIT'); }
-    catch (error) { this.db.exec('ROLLBACK'); throw error; }
-  }
-}
-
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'features', 'wrapped', 'wrappedStore.ts'), 'utf8');
-const javascript = typescript.transpileModule(source, { compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2020 } }).outputText;
-const hashName = (name) => createHash('sha256').update(name.normalize('NFC').toLowerCase()).digest('hex');
-
-function loadStore(database, Clock = Date) {
-  const store = {};
-  new Function('require', 'exports', 'Date', javascript)((id) => {
-    if (id === 'expo-sqlite') return { openDatabaseAsync: async () => database };
-    if (id === 'expo-crypto') return {
-      CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-      digestStringAsync: async (_algorithm, value) => createHash('sha256').update(value).digest('hex'),
-    };
-    throw new Error(`Unexpected import: ${id}`);
-  }, store, Clock);
-  return store;
-}
-
+const { TestDatabase, loadStore, hashName } = require('./helpers/wrappedHarness.cjs');
 test('Wrapped start period uses the earliest precise day or retained month', async () => {
   const store = loadStore(new TestDatabase());
   assert.equal(await store.getWrappedStartPeriod(), null);
@@ -273,4 +238,71 @@ test('invalid Wrapped backup cannot replace existing history', async () => {
   backup.tracks[0].songKey = 'wrong';
   await assert.rejects(store.restoreWrappedBackup(JSON.stringify(backup)), /Invalid Wrapped track/);
   assert.equal((await store.getWrappedSummary('all', '*')).listenedMs, 30_000);
+});
+
+test('cloud merge preserves listening accrued during a request and commits its marker atomically', async () => {
+  const database = new TestDatabase();
+  const store = loadStore(database);
+  const entry = listenedMs => ({ uri: 'song.mp3', fileName: 'song.mp3', title: 'Song', artist: 'Artist', day: '2026-12-04', listenedMs, plays: 1 });
+  await store.recordListening([entry(10_000)]);
+  const captured = JSON.parse(await store.exportWrappedBackup());
+  const state = { version: 1, deviceId: 'android-test-device-001', serverUrl: 'https://sync.invalid', own: {}, materialized: {}, linked: true };
+  await store.checkpointCloudSyncState(state);
+  // Playback advances while the server request is in flight.
+  await store.recordListening([entry(3_000)]);
+  await store.commitCloudMerge(async current => {
+    const latest = JSON.parse(current);
+    assert.equal(latest.periods.find(row => row.grain === 'all').listenedMs, 13_000);
+    assert.equal(captured.periods.find(row => row.grain === 'all').listenedMs, 10_000);
+    for (const row of latest.periods) { row.listenedMs += 20_000; row.plays += 1; }
+    latest.days[0].listenedMs += 20_000;
+    latest.months[0].listenedMs += 20_000;
+    return { contents: JSON.stringify(latest), state: { ...state, lastSyncedAt: '2026-12-04T08:00:00Z' } };
+  });
+  assert.equal((await store.getWrappedSummary('all', '*')).listenedMs, 33_000);
+  assert.equal((await store.readCloudSyncState()).lastSyncedAt, '2026-12-04T08:00:00Z');
+  const exported = await store.exportWrappedBackup();
+  assert.ok(!exported.includes(state.deviceId));
+  assert.ok(!exported.includes('sync.invalid'));
+  // A disk failure after history replacement must roll back history AND marker.
+  database.db.exec("CREATE TRIGGER fail_device BEFORE INSERT ON sync_metadata WHEN NEW.key='device' BEGIN SELECT RAISE(ABORT,'simulated disk failure'); END");
+  await assert.rejects(store.commitCloudMerge(async current => {
+    const next = JSON.parse(current);
+    next.periods.forEach(row => { row.listenedMs = 1; });
+    return { contents: JSON.stringify(next), state: { ...state, lastSyncedAt: '2026-12-05T08:00:00Z' } };
+  }), /simulated disk failure/);
+  assert.equal((await store.getWrappedSummary('all', '*')).listenedMs, 33_000);
+  assert.equal((await store.readCloudSyncState()).lastSyncedAt, '2026-12-04T08:00:00Z');
+});
+
+test('Android album and playback-source time survives restart, portable backup, and new listening', async () => {
+  const database = new TestDatabase();
+  let store = loadStore(database);
+  const entry = { uri: 'song.mp3', fileName: 'song.mp3', title: 'Song', artist: 'Artist', day: '2026-12-04', listenedMs: 45_000, plays: 1, album: 'Album', source: { name: 'My playlist', kind: 'playlist' } };
+  await store.recordListening([entry]);
+  store = loadStore(database);
+  const first = JSON.parse(await store.exportWrappedBackup());
+  const totals = Object.values(first.cloudSnapshot).filter(row => row.meta.period === 'all');
+  assert.equal(totals.find(row => row.meta.kind === 'album').seconds, 45);
+  assert.equal(totals.find(row => row.meta.kind === 'collection').meta.collectionKind, 'playlist');
+  const restored = loadStore(new TestDatabase());
+  await restored.restoreWrappedBackup(JSON.stringify(first));
+  await restored.recordListening([{ ...entry, listenedMs: 5_000, plays: 0 }]);
+  const second = JSON.parse(await restored.exportWrappedBackup());
+  assert.equal(Object.values(second.cloudSnapshot).find(row => row.meta.kind === 'album' && row.meta.period === 'all').seconds, 50);
+  const before = await restored.getWrappedSummary('all', '*');
+  await assert.rejects(restored.restoreWrappedBackup(JSON.stringify({ ...second, cloudSnapshot: { bad: { seconds: -10 } } })), /Invalid sync/);
+  assert.equal((await restored.getWrappedSummary('all', '*')).listenedMs, before.listenedMs);
+});
+
+test('a sync with no remote history change updates only its marker and listening changes bounded group rows', async () => {
+  const database=new TestDatabase(),store=loadStore(database);
+  await store.recordListening([{uri:'song.mp3',fileName:'song.mp3',title:'Song',artist:'Artist',day:'2026-12-04',listenedMs:30_000,plays:1,album:'Album',source:{kind:'folder',name:'Folder'}}]);
+  database.db.exec("CREATE TRIGGER prevent_rewrite BEFORE DELETE ON tracks BEGIN SELECT RAISE(ABORT,'unchanged history must not be rewritten'); END");
+  const state={version:1,deviceId:'android-marker-only-0001',own:{},materialized:{},linked:true};
+  await store.commitCloudMerge(async()=>({state}));
+  assert.equal((await store.getWrappedSummary('all','*')).listenedMs,30_000);
+  await store.recordListening([{uri:'song.mp3',fileName:'song.mp3',title:'Song',artist:'Artist',day:'2026-12-04',listenedMs:1_000,plays:0,album:'Album',source:{kind:'folder',name:'Folder'}}]);
+  assert.equal(database.db.prepare('SELECT count(*) AS count FROM cloud_groups').get().count,10);
+  assert.equal(database.db.prepare("SELECT count(*) AS count FROM sync_metadata WHERE key='snapshot'").get().count,0);
 });

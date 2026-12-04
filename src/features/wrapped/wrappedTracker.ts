@@ -1,6 +1,6 @@
 import { localDay, type ListeningEntry } from './wrappedStore';
 
-export type ListeningTrack = { uri: string; fileName: string; title: string; artist: string };
+export type ListeningTrack = Pick<ListeningEntry, 'uri' | 'fileName' | 'title' | 'artist' | 'album' | 'source'>;
 export type PlaybackSample = {
   track: ListeningTrack | null;
   positionSeconds: number;
@@ -24,7 +24,7 @@ export class ListeningTracker {
 
   private add(track: ListeningTrack, day: string, listenedMs: number, plays: number) {
     if (listenedMs <= 0 && plays <= 0) return;
-    const key = `${day}\u0000${track.uri}`;
+    const key = JSON.stringify([day, track.uri, track.album, track.source?.kind, track.source?.name]);
     const existing = this.pending.get(key);
     if (existing) {
       existing.listenedMs += listenedMs;

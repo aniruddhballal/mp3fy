@@ -34,6 +34,7 @@ export function useScreenNavigation({ currentTrack, folders, folderActions, fold
         onCloseFolderConfirmation();
         return true;
       }
+      if (screen.kind === 'sync') { setScreen({ kind: 'folders' }); return true; }
       if (screen.kind === 'wrapped' || screen.kind === 'queue') {
         if (screen.returnTo === 'player' && currentTrack) setScreen({ kind: 'player', returnTo: screen.playerReturnTo ?? 'folders', folderUri: screen.folderUri, playlistId: screen.playlistId });
         else if (screen.returnTo === 'playlist' && screen.playlistId) setScreen({ kind: 'playlist', playlistId: screen.playlistId });
@@ -62,7 +63,7 @@ export function useScreenNavigation({ currentTrack, folders, folderActions, fold
   }, [currentTrack, screen]);
 
   const openQueue = useCallback(() => {
-    if (!currentTrack || screen.kind === 'queue' || screen.kind === 'wrapped') return;
+    if (!currentTrack || screen.kind === 'queue' || screen.kind === 'wrapped' || screen.kind === 'sync') return;
     setScreen({ kind: 'queue', returnTo: screen.kind, folderUri: screen.kind === 'songs' || screen.kind === 'player' ? screen.folderUri : undefined, playlistId: screen.kind === 'playlist' || screen.kind === 'player' ? screen.playlistId : undefined, playerReturnTo: screen.kind === 'player' ? screen.returnTo : undefined });
   }, [currentTrack, screen]);
 
@@ -77,7 +78,7 @@ export function useScreenNavigation({ currentTrack, folders, folderActions, fold
   const openWrapped = useCallback(() => {
     observePlayback();
     void flushListening().catch(() => undefined);
-    setScreen({ kind: 'wrapped', returnTo: screen.kind === 'wrapped' ? 'folders' : screen.kind === 'queue' ? screen.returnTo : screen.kind, folderUri: screen.kind === 'songs' || screen.kind === 'player' || screen.kind === 'queue' ? screen.folderUri : undefined, playlistId: screen.kind === 'playlist' || screen.kind === 'player' || screen.kind === 'queue' ? screen.playlistId : undefined, playerReturnTo: screen.kind === 'player' ? screen.returnTo : screen.kind === 'queue' ? screen.playerReturnTo : undefined });
+    setScreen({ kind: 'wrapped', returnTo: screen.kind === 'wrapped' || screen.kind === 'sync' ? 'folders' : screen.kind === 'queue' ? screen.returnTo : screen.kind, folderUri: screen.kind === 'songs' || screen.kind === 'player' || screen.kind === 'queue' ? screen.folderUri : undefined, playlistId: screen.kind === 'playlist' || screen.kind === 'player' || screen.kind === 'queue' ? screen.playlistId : undefined, playerReturnTo: screen.kind === 'player' ? screen.returnTo : screen.kind === 'queue' ? screen.playerReturnTo : undefined });
   }, [flushListening, observePlayback, screen]);
 
   const closeWrapped = useCallback(() => {

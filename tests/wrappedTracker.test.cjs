@@ -95,3 +95,17 @@ test('repeating the same song can count a second qualified play', async () => {
   await tracker.flush();
   assert.equal(writes.reduce((sum, entry) => sum + entry.plays, 0), 2);
 });
+
+test('listening in different playlists retains separate source durations for the same song', async () => {
+  const writes=[];
+  const tracker=new ListeningTracker(async entries=>{writes.push(...entries);});
+  const track={uri:'song',fileName:'song.mp3',title:'Song',artist:'Artist',album:'Album',source:{kind:'playlist',name:'First'}};
+  const start=new Date(2026,11,4,12).getTime();
+  tracker.observe(sample(start,0,track));
+  tracker.observe(sample(start+10_000,10,track));
+  tracker.observe(sample(start+20_000,20,{...track,source:{kind:'playlist',name:'Second'}}));
+  await tracker.flush();
+  assert.equal(writes.length,2);
+  assert.equal(writes.find(row=>row.source.name==='First').listenedMs,10_000);
+  assert.equal(writes.find(row=>row.source.name==='Second').listenedMs,10_000);
+});

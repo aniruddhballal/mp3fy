@@ -39,6 +39,7 @@
       ],
       "./plugins/withPatchedExpoAudio",
       "./plugins/withLibraryScanner",
+      "expo-secure-store",
       "expo-sqlite",
       "expo-font"
     ]
