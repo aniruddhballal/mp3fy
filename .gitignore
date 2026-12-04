@@ -42,5 +42,5 @@ yarn-error.*
 
 # Local Cloudflare development state and credentials
 cloud-sync/.wrangler/
-cloud-sync/.dev.vars
-cloud-sync/.env
+cloud-sync/.dev.vars*
+cloud-sync/.env*
