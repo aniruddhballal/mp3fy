@@ -14,10 +14,12 @@ import { loadFolderArtwork } from './library/folderArtwork';
 import { serveMedia } from './library/mediaServer';
 import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged, commitCloudSync, persistCloudState, recordDesktopListening, applyWrappedImport } from './storage/appState';
 import { platformDefaults } from './platformDefaults';
+import { handleWindowsInstallerEvent } from './windowsInstaller';
 
+const installerEvent = handleWindowsInstallerEvent(process.platform, process.argv, process.execPath, () => app.quit());
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
-const ownsProfile = app.requestSingleInstanceLock();
-if (!ownsProfile) app.quit();
+const ownsProfile = !installerEvent && app.requestSingleInstanceLock();
+if (!ownsProfile && !installerEvent) app.quit();
 const defaults = platformDefaults(process.platform, process.env.MP3FY_DISABLE_WINDOWS_DEFAULTS === '1');
 
 let mainWindow: BrowserWindow | null = null;

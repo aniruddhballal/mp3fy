@@ -1,6 +1,6 @@
 # mp3fy Desktop
 
-The Electron desktop companion uses the Android app's sharp monochrome style. Windows, Ubuntu/Linux, and macOS targets share the same main/preload code and React interface; Android is built separately from the repository root. Ubuntu x86-64 has been packaged and integration-tested. Windows, macOS, and other Linux architectures still require their own platform validation.
+The Electron desktop companion uses the Android app's sharp monochrome style. Windows, Ubuntu/Linux, and macOS targets share the same main/preload code and React interface; Android is built separately from the repository root. Ubuntu and Windows x86-64 have been packaged and integration-tested. macOS and other architectures still require their own platform validation. See [Windows release notes](WINDOWS_RELEASE.md) for the desktop history and Windows checks.
 
 ## Install dependencies and start
 
@@ -135,6 +135,16 @@ npm run build:mac
 ```
 
 Each command installs desktop dependencies when needed, runs typecheck/tests, and invokes the native packaging target. Generated installers remain under `desktop/out/make/` and are intentionally not committed at the repository root.
+
+On Windows, run `desktop/out/make/squirrel.windows/x64/Setup.exe` to install for the current user. Squirrel creates Start menu and desktop shortcuts and updates an existing installation in place. Installation lifecycle events exit before opening the library or initializing backups. The app's Windows profile is `%APPDATA%/mp3fy/`; keep your selected external backup folder independently of the installation.
+
+To run integration tests against the Windows production package in PowerShell:
+
+```powershell
+$env:MP3FY_TEST_APP = (Resolve-Path desktop/out/mp3fy-win32-x64/mp3fy.exe).Path
+npm --prefix desktop run test:e2e
+Remove-Item Env:MP3FY_TEST_APP
+```
 
 ```sh
 npm run typecheck

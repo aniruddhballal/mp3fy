@@ -2,7 +2,7 @@
 
 `mp3fy` is a local MP3 player with an Android app and a separate Electron desktop companion targeting Windows, Ubuntu/Linux, and macOS. Both apps play existing music from folders selected by the user. Music files remain read-only; playlists, listening history, playback state, caches, and user-selected backup files are stored separately.
 
-The Android app lives under `src/`; the desktop app lives under `desktop/`. They share the monochrome visual style, but have separate builds, storage, and some different features. The latest desktop packaging and integration checks were run on Ubuntu x86-64; that does not establish Windows or macOS validation.
+The Android app lives under `src/`; the desktop app lives under `desktop/`. They share the monochrome visual style, but have separate builds, storage, and some different features. Desktop packaging and integration checks have run on Ubuntu and Windows x86-64; macOS remains unvalidated. See [Windows release notes](desktop/WINDOWS_RELEASE.md).
 
 The app will not download music, create MP3 files, or identify songs. It does not modify the user's MP3 files. Ubuntu/Linux and macOS use explicit folder selection; Windows defaults to the configured master folder `E:\\music` and Wrapped folder `E:\\music\\wrapped data` on a fresh profile, without overriding an existing saved choice.
 
