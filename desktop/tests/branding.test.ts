@@ -61,7 +61,7 @@ test('desktop packager and installers use the shared native icons', async () => 
   const squirrel = config.makers?.find(maker => maker instanceof MakerSquirrel) as MakerSquirrel;
   await squirrel.prepareConfig('x64');
   assert.equal(squirrel.config.setupIcon, path.join(assets, 'icon.ico'));
-  assert.equal(squirrel.config.iconUrl, '');
+  assert.equal(squirrel.config.iconUrl, 'https://raw.githubusercontent.com/aniruddhballal/mp3fy/main/assets/icon.png');
   const deb = config.makers?.find(maker => maker instanceof MakerDeb) as MakerDeb;
   await deb.prepareConfig('x64');
   assert.equal(deb.config.options?.icon, path.join(assets, 'icon.png'));

@@ -16,8 +16,8 @@ const config: ForgeConfig = {
     new MakerSquirrel({
       name: 'mp3fy',
       setupIcon: path.resolve(__dirname, 'assets/icon.ico'),
-      // Ship the uninstall icon locally; never download Electron's default.
-      iconUrl: '',
+      // NuGet requires a valid URL; installation supplies app.ico locally.
+      iconUrl: 'https://raw.githubusercontent.com/aniruddhballal/mp3fy/main/assets/icon.png',
     }, ['win32']),
     new MakerDeb({
       options: {
