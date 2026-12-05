@@ -11,6 +11,14 @@ const root = path.resolve(import.meta.dirname, '../..');
 const assets = path.join(root, 'desktop/assets');
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
+test('packaging verifies Electron archives using the installed package checksums', () => {
+  const checksums = JSON.parse(readFileSync(require.resolve('electron/checksums.json'), 'utf8'));
+  assert.deepEqual(config.packagerConfig?.download?.checksums, checksums);
+  assert.equal(config.packagerConfig?.download?.unsafelyDisableChecksums, undefined);
+  const version = JSON.parse(readFileSync(require.resolve('electron/package.json'), 'utf8')).version;
+  assert.match(checksums[`electron-v${version}-win32-x64.zip`], /^[0-9a-f]{64}$/);
+});
+
 test('desktop icon assets derive from the current Android logo and background', () => {
   const app = JSON.parse(readFileSync(path.join(root, 'app.json'), 'utf8')).expo;
   const manifest = JSON.parse(readFileSync(path.join(assets, 'icon-source.json'), 'utf8'));

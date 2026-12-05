@@ -5,10 +5,14 @@ import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // Electron's npm package ships the trusted hashes for this exact version.
+    // Validate cached archives without fetching SHASUMS256.txt on every build.
+    download: { checksums: JSON.parse(readFileSync(require.resolve('electron/checksums.json'), 'utf8')) },
     icon: path.resolve(__dirname, 'assets/icon'),
     extraResource: [path.resolve(__dirname, 'assets/icon.png'), path.resolve(__dirname, 'assets/icon.ico')],
   },
