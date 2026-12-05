@@ -136,7 +136,7 @@ npm run build:mac
 
 Each command installs desktop dependencies when needed, runs typecheck/tests, and invokes the native packaging target. Generated installers remain under `desktop/out/make/` and are intentionally not committed at the repository root.
 
-On Windows, run `desktop/out/make/squirrel.windows/x64/Setup.exe` to install for the current user. Squirrel creates Start menu and desktop shortcuts and updates an existing installation in place. Installation lifecycle events exit before opening the library or initializing backups. The app's Windows profile is `%APPDATA%/mp3fy/`; keep your selected external backup folder independently of the installation.
+On Windows, run the versioned `mp3fy-<version> Setup.exe` under `desktop/out/make/squirrel.windows/x64/` to install for the current user. Squirrel creates Start menu and desktop shortcuts and updates an existing installation in place. Installation lifecycle events exit before opening the library or initializing backups. The app's Windows profile is `%APPDATA%/mp3fy/`; keep your selected external backup folder independently of the installation.
 
 To run integration tests against the Windows production package in PowerShell:
 
