@@ -1,4 +1,20 @@
-# Windows desktop 0.1.4
+# Windows desktop releases
+
+## Desktop 0.1.5: shared Android branding
+
+All desktop targets now derive their native icons from Android's existing black **mp3** wordmark and white adaptive-icon background. Windows embeds the logo in the executable and Setup installer, uses it for shortcuts and the window, and replaces Squirrel's cached `app.ico` during install/update. Linux packages and windows use the shared PNG, and macOS packaging uses the matching ICNS. No Android artwork or Android release identity changed.
+
+Previously, only Debian packaging supplied a product icon. Windows executable/installer and macOS packaging had no icon configured, so Electron's stock artwork remained. The fix configures each native packaging layer and bundles the runtime window/uninstall icons. A reproducible conversion script and source-hash checks keep the desktop assets tied to Android's artwork. Small Windows icon frames use DIB encoding for compatibility with shell and System.Drawing readers; the 256px frame uses PNG.
+
+Source through `e864e56` includes the branding, focused regression coverage, and a correction to an existing backup test that assumed writes completed inside a fixed 500 ms polling window. That test now awaits the backup completion notification. Desktop typecheck and all 87 host tests passed; Android typecheck and all 62 host tests passed; all 11 production-app integration checks passed. Final native assets passed focused checks after the compatibility adjustment. Windows 0.1.5 is packaged independently of Android 1.7.8/versionCode 86; no APK or phone update is included.
+
+The installer is `desktop/out/make/squirrel.windows/x64/mp3fy-0.1.5 Setup.exe`. Linux/macOS branding is configured and their native files are validated, but their packages were not rebuilt or installed from this Windows system.
+
+Windows 0.1.5 installation completed with exit code 0. Native executable, installer, and shortcut-target icons matched the Android-derived ICO pixel for pixel. Installed window PNG and cached uninstall ICO matched their source hashes; Apps & Features reports 0.1.5 and points to the updated icon. Desktop and Start menu shortcuts were verified and Windows shell item-refresh notifications were sent. Five focused installed-app checks passed for backups, cold playback restoration, and installer events. The real profile retained the exact encrypted connection, device identity, and Windows listening contribution; automatic sync after the upgrade succeeded, and the merged external backup was saved and read back.
+
+Installer SHA-256: `210a97483173bdb8ee13f03a2d27873425b8f6a73b2c2f015159d794cefc1ba0`. Built from source through `e864e56` (branding begins in `b24b310`). Generated installers remain ignored rather than committed separately. Android remains 1.7.8/versionCode 86; no phone update was performed.
+
+## Desktop 0.1.4
 
 ## How the desktop app evolved
 
