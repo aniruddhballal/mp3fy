@@ -42,6 +42,30 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $outputDirectory 'icon.png'), $pngs[1024])
 
     $sizes = @(16, 24, 32, 48, 64, 128, 256)
+    $icoFrames = @{}
+    foreach ($size in $sizes) {
+        if ($size -eq 256) { $icoFrames[$size] = $pngs[$size]; continue }
+        # Classic DIB frames keep small icons compatible with Windows shell,
+        # installer and System.Drawing consumers; the 256px frame uses PNG.
+        $pngStream = [IO.MemoryStream]::new([byte[]]$pngs[$size])
+        $bitmap = [Drawing.Bitmap]::new($pngStream)
+        $dib = [IO.MemoryStream]::new()
+        $dibWriter = [IO.BinaryWriter]::new($dib)
+        try {
+            $dibWriter.Write([uint32]40)
+            $dibWriter.Write([int32]$size)
+            $dibWriter.Write([int32]($size * 2))
+            $dibWriter.Write([uint16]1)
+            $dibWriter.Write([uint16]32)
+            for ($i = 0; $i -lt 6; $i++) { $dibWriter.Write([uint32]0) }
+            for ($y = $size - 1; $y -ge 0; $y--) {
+                for ($x = 0; $x -lt $size; $x++) { $dibWriter.Write([int32]$bitmap.GetPixel($x, $y).ToArgb()) }
+            }
+            $maskLength = [int]([Math]::Ceiling($size / 32) * 4 * $size)
+            $dibWriter.Write([byte[]]::new($maskLength))
+            $icoFrames[$size] = $dib.ToArray()
+        } finally { $dibWriter.Dispose(); $dib.Dispose(); $bitmap.Dispose(); $pngStream.Dispose() }
+    }
     $stream = [IO.MemoryStream]::new()
     $writer = [IO.BinaryWriter]::new($stream)
     try {
@@ -56,11 +80,11 @@ try {
             $writer.Write([uint16]0)
             $writer.Write([uint16]1)
             $writer.Write([uint16]32)
-            $writer.Write([uint32]$pngs[$size].Length)
+            $writer.Write([uint32]$icoFrames[$size].Length)
             $writer.Write([uint32]$offset)
-            $offset += $pngs[$size].Length
+            $offset += $icoFrames[$size].Length
         }
-        foreach ($size in $sizes) { $writer.Write([byte[]]$pngs[$size]) }
+        foreach ($size in $sizes) { $writer.Write([byte[]]$icoFrames[$size]) }
         [IO.File]::WriteAllBytes((Join-Path $outputDirectory 'icon.ico'), $stream.ToArray())
     } finally { $writer.Dispose(); $stream.Dispose() }
 

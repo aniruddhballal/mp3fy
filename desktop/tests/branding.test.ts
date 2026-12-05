@@ -22,7 +22,7 @@ test('desktop icon assets derive from the current Android logo and background', 
   }
 });
 
-test('Windows ICO and macOS ICNS contain complete PNG resolutions of the shared logo', () => {
+test('Windows ICO and macOS ICNS contain complete native resolutions of the shared logo', () => {
   const ico = readFileSync(path.join(assets, 'icon.ico'));
   assert.equal(ico.readUInt16LE(2), 1);
   const count = ico.readUInt16LE(4);
@@ -33,9 +33,17 @@ test('Windows ICO and macOS ICNS contain complete PNG resolutions of the shared 
     const size = ico[entry] || 256;
     sizes.push(size);
     const bytes = ico.subarray(ico.readUInt32LE(entry + 12), ico.readUInt32LE(entry + 12) + ico.readUInt32LE(entry + 8));
-    assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
-    assert.equal(bytes.readUInt32BE(16), size);
-    assert.equal(bytes.readUInt32BE(20), size);
+    if (size === 256) {
+      assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+      assert.equal(bytes.readUInt32BE(16), size);
+      assert.equal(bytes.readUInt32BE(20), size);
+    } else {
+      assert.equal(bytes.readUInt32LE(0), 40);
+      assert.equal(bytes.readUInt32LE(4), size);
+      assert.equal(bytes.readUInt32LE(8), size * 2);
+      assert.equal(bytes.readUInt16LE(14), 32);
+      assert.equal(bytes.length, 40 + size * size * 4 + Math.ceil(size / 32) * 4 * size);
+    }
   }
   assert.deepEqual(sizes, [16, 24, 32, 48, 64, 128, 256]);
   const icns = readFileSync(path.join(assets, 'icon.icns'));
