@@ -6,8 +6,7 @@ export function displayDate(day: string): string {
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function displayWrappedDate(day: string, platform: string): string {
-  if (platform !== 'linux') return displayDate(day);
+export function displayWrappedDate(day: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return day;
   const month = MONTH_NAMES[Number(match[2]) - 1];

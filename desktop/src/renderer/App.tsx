@@ -834,7 +834,7 @@ export function App() {
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
-          <WrappedDashboard state={wrappedViewState} since={Object.keys(wrappedState.dailySeconds).sort()[0]} platform={desktop.platform} />
+          <WrappedDashboard state={wrappedViewState} since={Object.keys(wrappedState.dailySeconds).sort()[0]} />
         </section>
       ) : (
       <section className="library-panel">

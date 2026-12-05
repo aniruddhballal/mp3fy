@@ -61,7 +61,7 @@ Synced lyrics follow playback and support clicking a line to seek. Lyrics are fe
 
 Wrapped shows total listening duration, play/song/artist counts, the top artist's listening share, and top-five songs, artists, albums, playlists/folders, and best days. Songs rank by qualified plays; artists, albums, collections, and best days rank by listening time. Percentages use all listening time in the selected period, not only the five visible entries.
 
-On Ubuntu/Linux, the **Since** line and **Best days** rankings use **D Month YYYY**, for example **Since 24 October 2026** and **3 December 2026**. Other desktop date displays retain **DD MM YYYY**; Windows and macOS also retain that numeric format in these two Wrapped sections. Stored calendar keys remain ISO dates, so this presentation change does not alter history, sorting, or sync.
+On all desktop platforms, the **Since** line and **Best days** rankings use **D Month YYYY**, for example **Since 24 October 2026** and **3 December 2026**. Other desktop date displays retain **DD MM YYYY**. Stored calendar keys remain ISO dates, so this presentation change does not alter history, sorting, or sync.
 
 A play qualifies after 30 seconds of listening. Seeking and paused time do not count as listening time. The day/week/month/year tabs show the current calendar period; all-time includes the retained history. Older period data remains stored for backups and reporting even when no historical-period navigation is shown in the desktop UI.
 
