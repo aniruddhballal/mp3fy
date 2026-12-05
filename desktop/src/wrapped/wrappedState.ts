@@ -220,6 +220,21 @@ export function wrappedStateForPeriod(state: DesktopWrappedState, period: Wrappe
   const archive = state.archivedPeriods?.[`${period}:${periodKey(period, referenceDay)}`];
   return archive ? { ...selected, trackTotals: archive.trackTotals, albumTotals: archive.albumTotals, collectionTotals: archive.collectionTotals, periodListeningSeconds: archive.listeningSeconds } : selected;
 }
+
+export function wrappedSinceDate(state: DesktopWrappedState, period: WrappedPeriod, referenceDay: string): string | undefined {
+  const firstDay = Object.entries(state.dailySeconds)
+    .filter(([day, seconds]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && seconds > 0)
+    .map(([day]) => day).sort()[0];
+  if (period === 'all') return firstDay;
+  const start = period === 'day' ? referenceDay
+    : period === 'week' ? periodKey('week', referenceDay)
+    : period === 'month' ? `${referenceDay.slice(0, 7)}-01`
+    : `${referenceDay.slice(0, 4)}-01-01`;
+  // The label describes the calendar window, bounded by actual history onset.
+  // A period with no listening still has a boundary; it must not show a future
+  // first-listening date or inherit another period's all-time start.
+  return firstDay && firstDay > start && firstDay <= referenceDay ? firstDay : start;
+}
 function updateArchivedPeriods(state: DesktopWrappedState, track: DesktopTrack, seconds: number, day: string, countedPlay: boolean, source?: WrappedCollection | null) {
   const result = { ...state.archivedPeriods };
   for (const grain of ['week', 'month', 'year'] as const) {

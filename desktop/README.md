@@ -63,6 +63,8 @@ Wrapped shows total listening duration, play/song/artist counts, the top artist'
 
 On all desktop platforms, the **Since** line and **Best days** rankings use **D Month YYYY**, for example **Since 24 October 2026** and **3 December 2026**. Other desktop date displays retain **DD MM YYYY**. Stored calendar keys remain ISO dates, so this presentation change does not alter history, sorting, or sync.
 
+**Since** follows the selected calendar window: today, Monday for this week, the first of this month, or 1 January for this year. It is bounded by the first recorded listening day when history began later in that window. All time uses the actual first recorded day. Thus history beginning on 24 October 2026 keeps that date for 2026 and all time, while December, the current week, and today show their own starts. Empty calendar periods still show their boundary; undated all-time history does not invent a start date.
+
 A play qualifies after 30 seconds of listening. Seeking and paused time do not count as listening time. The day/week/month/year tabs show the current calendar period; all-time includes the retained history. Older period data remains stored for backups and reporting even when no historical-period navigation is shown in the desktop UI.
 
 Android v1 JSON imports preserve the all-time, daily, weekly, monthly, and yearly data available in the backup. Exact/unambiguous local song matches combine with desktop song identities; uncertain matches remain separate rather than being assigned to the wrong file or folder. Album tags and containing library folders can enrich legacy rankings. Historical playlist sources cannot be inferred from a song's folder or current playlist membership.

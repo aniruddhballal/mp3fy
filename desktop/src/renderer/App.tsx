@@ -13,7 +13,7 @@ import { filterTracks } from '../library/search';
 import { canSortByTrackNumber, DEFAULT_LIST_SORT, PLAYLIST_LIST_SORT, effectiveListSort, nextHeaderSort, sortTracks, type ListSort } from '../library/sort';
 import { movePlaylistTrack } from '../library/playlistModel';
 import { folderDisplayName, isTrackInFolder } from '../library/folderPaths';
-import { EMPTY_WRAPPED_STATE, recordListening, type WrappedCollection, wrappedStateForPeriod, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
+import { EMPTY_WRAPPED_STATE, recordListening, type WrappedCollection, wrappedStateForPeriod, wrappedSinceDate, type DesktopWrappedState, type WrappedPeriod } from '../wrapped/wrappedState';
 import { exportWrappedBackup } from '../wrapped/backup';
 import { buildQueue, canMoveQueueItem, moveQueueItem, nextPlaybackMode, nextQueueIndex, playbackModeLabel, previousQueueIndex, type PlaybackMode, type RepeatMode } from '../playback/queue';
 import { playbackShortcut } from './shortcuts';
@@ -127,6 +127,7 @@ export function App() {
   const playbackProgress = currentTrack && duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
   const today = localDayKey();
   const wrappedViewState = useMemo(() => !showWrapped ? EMPTY_WRAPPED_STATE : wrappedStateForPeriod(wrappedState, wrappedPeriod, today), [showWrapped, wrappedState, wrappedPeriod, today]);
+  const wrappedSince = useMemo(() => showWrapped ? wrappedSinceDate(wrappedState, wrappedPeriod, today) : undefined, [showWrapped, wrappedState, wrappedPeriod, today]);
   const activeLyricIndex = lyrics?.kind === 'synced'
     ? lyrics.lines.reduce((active, line, index) => (line.timestampMs <= currentTime * 1000 ? index : active), -1)
     : -1;
@@ -834,7 +835,7 @@ export function App() {
             <button className="icon-button" type="button" onClick={() => void importWrapped()} disabled={backupBusy} aria-label="Import Wrapped backup" title="Import Wrapped backup"><Icon name="upload" /></button>
             {backupMessage ? <span className="backup-message" role="status">{backupMessage}</span> : null}
           </div>
-          <WrappedDashboard state={wrappedViewState} since={Object.keys(wrappedState.dailySeconds).sort()[0]} />
+          <WrappedDashboard state={wrappedViewState} since={wrappedSince} />
         </section>
       ) : (
       <section className="library-panel">
