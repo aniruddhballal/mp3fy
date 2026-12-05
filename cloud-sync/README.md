@@ -45,6 +45,8 @@ Personal account/database bindings can live in ignored `wrangler.local.jsonc`, l
 
 The Worker is a single personal history space. Anyone with its application key can read and contribute to that history. Rotate it with the secret command if it is exposed, then update each device's connection. Credentials are kept in Android SecureStore or Electron's OS-backed secure storage; desktop refuses plaintext Linux fallback storage.
 
+If the original key is unavailable on another computer, a deployment of the current Worker can also accept an optional `SYNC_SECONDARY_ACCESS_KEY` secret. Generate a separate random key of at least 32 characters, save it with `wrangler secret put SYNC_SECONDARY_ACCESS_KEY` using the existing deployment configuration, and enter it on the new device. The original `SYNC_ACCESS_KEY` remains valid, so existing devices need no changes. Both keys have the same access to this private history; this is an additional credential, not a separate history or a new baseline. Keep the new key in a password manager. Cloudflare does not display saved secret values again.
+
 ## First link
 
 1. Save and verify each device's external backup first.

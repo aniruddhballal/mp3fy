@@ -2,6 +2,39 @@ import { counterKey, type Counters } from '../../shared/cloud-sync/protocol';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setup, counters, local, key } from './harness';
+
+test('a secondary device key grants access without replacing the existing key', async () => {
+  const secondary = 'secondary-device-test-key-only-0123456789abcdef';
+  const { db, request } = setup(secondary);
+  try {
+    for (const token of [key, secondary]) {
+      const response = await request('https://test.invalid/v1/state', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).ready, false);
+    }
+    for (const token of ['', 'wrong', `${secondary}x`]) {
+      assert.equal((await request('https://test.invalid/v1/state', {
+        headers: { Authorization: `Bearer ${token}` },
+      })).status, 401);
+    }
+  } finally { db.close(); }
+});
+
+test('missing or short secondary keys do not grant access or break the primary key', async () => {
+  for (const secondary of [undefined, '', 'short']) {
+    const { db, request } = setup(secondary);
+    try {
+      assert.equal((await request('https://test.invalid/v1/state', {
+        headers: { Authorization: `Bearer ${key}` },
+      })).status, 200);
+      assert.equal((await request('https://test.invalid/v1/state', {
+        headers: { Authorization: `Bearer ${secondary ?? ''}` },
+      })).status, 401);
+    } finally { db.close(); }
+  }
+});
 test('baseline is counted once, retry-safe counters combine across devices, and no imported totals echo back', async () => {
   const { db, client, request } = setup();
   try {

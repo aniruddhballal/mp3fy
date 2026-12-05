@@ -15,10 +15,14 @@ export interface Database {
   prepare(sql: string): Statement;
   batch(statements: Statement[]): Promise<unknown>;
 }
-export type Environment = { DB: Database; SYNC_ACCESS_KEY: string };
+export type Environment = {
+  DB: Database;
+  SYNC_ACCESS_KEY: string;
+  SYNC_SECONDARY_ACCESS_KEY?: string;
+};
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-async function authorized(request: Request, secret: string) {
+async function authorized(request: Request, secret: string | undefined) {
   if (!secret || secret.length < 32) return false;
   const value = request.headers.get('Authorization') ?? '';
   const hash = async (s: string) =>
@@ -33,7 +37,11 @@ const device = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-zA-Z0-9-]{16,80}$/.test(value);
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
-    if (!(await authorized(request, env.SYNC_ACCESS_KEY)))
+    const access = await Promise.all([
+      authorized(request, env.SYNC_ACCESS_KEY),
+      authorized(request, env.SYNC_SECONDARY_ACCESS_KEY),
+    ]);
+    if (!access.some(Boolean))
       return json({ error: 'Unauthorized' }, 401);
     try {
       const path = new URL(request.url).pathname;

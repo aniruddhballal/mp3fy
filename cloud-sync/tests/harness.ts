@@ -10,7 +10,7 @@ import {
   aggregate,
 } from '../../shared/cloud-sync/protocol';
 export const key = 'local-test-only-not-a-real-secret-0123456789abcdef';
-export function setup() {
+export function setup(secondaryKey?: string) {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../migrations.sql', import.meta.url), 'utf8'));
   class Prepared implements Statement {
@@ -53,6 +53,7 @@ export function setup() {
     worker.fetch(new Request(String(input), init), {
       DB: adapter,
       SYNC_ACCESS_KEY: key,
+      ...{ SYNC_SECONDARY_ACCESS_KEY: secondaryKey },
     })) as typeof fetch;
   return { db, request, client: new SyncClient({ url: 'https://test.invalid', key }, request) };
 }

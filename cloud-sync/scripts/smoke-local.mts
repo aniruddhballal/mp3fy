@@ -114,7 +114,11 @@ try {
 } finally {
   if (child && child.exitCode === null) {
     const exited = once(child, 'exit');
-    if (process.platform === 'win32') child.kill();
+    if (process.platform === 'win32') {
+      // Wrangler launches workerd descendants. Killing only the launcher leaves
+      // their D1 files locked while this test removes its isolated directory.
+      await promisify(execFile)('taskkill', ['/PID', String(child.pid), '/T', '/F']);
+    }
     else {
       try {
         process.kill(-child.pid!, 'SIGTERM');
@@ -124,5 +128,7 @@ try {
     }
     await exited;
   }
-  await rm(directory, { recursive: true, force: true });
+  // Windows can retain delete-pending handles briefly after the process tree
+  // exits (observed EBUSY in Miniflare's temporary storage directories).
+  await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
