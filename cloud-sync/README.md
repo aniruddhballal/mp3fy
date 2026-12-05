@@ -61,6 +61,8 @@ After linking, sync runs on startup and roughly every minute while the desktop a
 
 ## Everyday use
 
+Windows desktop 0.1.4 has also been linked to the existing private deployment, including its separate local listening contribution. Repeated sync, automatic sync after a cold launch, encrypted connection persistence, and merged external-backup read-back were verified. An optional secondary credential allows this connection without changing the original Ubuntu/Android key. See [Windows verification](../desktop/WINDOWS_RELEASE.md).
+
 Listen normally on either linked device. To see the latest listening immediately on another device, press **Sync now** on the source device, then on the receiving device. On Android, open Sync using the cloud-sync icon in the library header; on desktop, choose **SYNC** in the sidebar. Repeating a successful sync does not add the same plays again. A new play qualifies after 30 seconds of listening.
 
 Keep the selected external backup folders. **Save Backup** writes the local portable JSON; **Sync now** exchanges statistics with the private backend. Neither action transfers MP3s or playlist definitions. A previously linked device remembers its connection after closing and reopening, so normal daily use does not require entering the URL/key or choosing a linking mode again.

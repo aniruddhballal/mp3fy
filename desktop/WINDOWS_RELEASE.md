@@ -34,3 +34,13 @@ Audible playback on the user's audio devices, hardware media keys, real folder-p
 - Installed for the current Windows user with installer exit code 0. Verified the installed executable's version plus desktop and Start menu shortcuts.
 - The installed executable hash matches the packaged build. Five focused integration checks also passed against the installed copy: backup gating, save/normal-exit persistence, cached and uncached cold playback restoration, and obsolete installer events. Test profiles and generated music were removed afterward.
 - Desktop installers remain ignored build artifacts; there is no binary/package commit or Android APK update for this release.
+
+## Windows private sync linked, 5 December 2026
+
+The installed Windows 0.1.4 app is linked as **Windows desktop** to the existing private backend. Backend source commit `e7d3d1d` adds an optional second credential; the original credential and D1 database remain unchanged. This required no desktop rebuild, phone update, or shared-history reinitialization.
+
+Windows was linked using **Add this device's separate history**, as confirmed by the user. Its 1 play and 81.757688 seconds were added to the existing 1,022 shared plays, producing 1,023 plays. A repeated sync and a cold-launch automatic sync left the Windows contribution unchanged. The merged external backup was saved and read back successfully. The Windows connection key is stored encrypted in its application profile; no keys were printed or committed.
+
+Backend typecheck, all 8 backend tests, a deployment dry run, and the local workerd/D1 runtime smoke test passed. The smoke harness now stops the Windows child process tree and allows bounded cleanup of observed transient Windows file locks. Temporary runtime fixtures were removed. The deployed Worker version is `9312a794-9f91-4de6-aafd-e4e3cc327010`.
+
+Ubuntu was unavailable for a direct end-to-end check. Both primary and secondary secret bindings remain present in Cloudflare, and regression tests verify that both credentials are accepted while invalid credentials are rejected.
