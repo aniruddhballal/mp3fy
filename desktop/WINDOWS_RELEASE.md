@@ -1,5 +1,17 @@
 # Windows desktop releases
 
+## Desktop 0.1.6: consistent Wrapped dates
+
+Wrapped's **Since** and **Best days** dates now use **D Month YYYY** on Windows, Linux, and macOS, matching the existing Ubuntu presentation. For example, `Since 24 10 2026` becomes `Since 24 October 2026`. The formatter previously branched on Linux and returned numeric dates everywhere else. The fix removes that platform restriction and the dashboard's formatting-only platform prop. Stored calendar keys, statistics, period boundaries, and sync contributions are unchanged.
+
+Date-format regression tests reproduced the Windows discrepancy before the fix. Tests cover named months, unpadded days, leap-day presentation, malformed inputs, and the actual Wrapped UI. Source commit `0fcd345` implements the fix; `feab02b` also fixes packaging's network dependency by validating cached Electron archives against checksums shipped in the installed Electron npm package. Checksum verification stays enabled. This avoids the observed timeout fetching GitHub's checksum text file despite a valid cached runtime.
+
+The Windows installer is `desktop/out/make/squirrel.windows/x64/mp3fy-0.1.6 Setup.exe`. Android remains 1.7.8/versionCode 86; this is a desktop-only update.
+
+Verified release: desktop and Android typechecks passed, all 88 desktop and 62 Android host tests passed, the production Wrapped UI regression passed, and `git diff --check` passed. Installation exited with code 0 and the installed executable reports 0.1.6. In the real Windows profile, Wrapped displayed **Since 24 October 2026** and named-month best days including **25 November 2026** and **3 December 2026**. The encrypted connection was preserved; cold-launch automatic sync, an unchanged repeated sync, and merged external-backup read-back succeeded. Playback restored paused. Test profiles were removed. No Android APK or phone installation was performed.
+
+Installer SHA-256: `06922a619dfc43907129f07135764b733a63d82310b2c27d3972a000ec77339f`. Source was committed through `feab02b` before packaging. Generated installers remain ignored build artifacts; there is no separate binary commit. Linux/macOS use the same platform-independent formatter but were not rebuilt or installed on this Windows host.
+
 ## Desktop 0.1.5: shared Android branding
 
 All desktop targets now derive their native icons from Android's existing black **mp3** wordmark and white adaptive-icon background. Windows embeds the logo in the executable and Setup installer, uses it for shortcuts and the window, and replaces Squirrel's cached `app.ico` during install/update. Linux packages and windows use the shared PNG, and macOS packaging uses the matching ICNS. No Android artwork or Android release identity changed.
