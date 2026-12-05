@@ -9,10 +9,15 @@ import path from 'node:path';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    icon: path.resolve(__dirname, 'assets/icon'),
+    extraResource: [path.resolve(__dirname, 'assets/icon.png'), path.resolve(__dirname, 'assets/icon.ico')],
   },
   makers: [
     new MakerSquirrel({
       name: 'mp3fy',
+      setupIcon: path.resolve(__dirname, 'assets/icon.ico'),
+      // Ship the uninstall icon locally; never download Electron's default.
+      iconUrl: '',
     }, ['win32']),
     new MakerDeb({
       options: {
@@ -24,7 +29,7 @@ const config: ForgeConfig = {
         maintainer: 'mp3fy',
         categories: ['AudioVideo', 'Audio'],
         section: 'sound',
-        icon: path.resolve(__dirname, '../assets/icon.png'),
+        icon: path.resolve(__dirname, 'assets/icon.png'),
       },
     }, ['linux']),
     new MakerDMG({}, ['darwin']),

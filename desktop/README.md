@@ -4,6 +4,8 @@ The Electron desktop companion uses the Android app's sharp monochrome style. Wi
 
 ## Install dependencies and start
 
+Desktop uses the Android app's black **mp3** wordmark on its white adaptive-icon background. Native Windows ICO, macOS ICNS, and Linux/window PNG assets live in `desktop/assets/`. Windows executable, installer, shortcuts, and cached uninstall icon all use this artwork. When the Android icon changes, regenerate the derived files from the repository root with `powershell -NoProfile -File scripts/generate-desktop-icons.ps1`; branding tests detect stale source or generated assets. This conversion script uses Windows System.Drawing; checked-in results are consumed directly by builds on every platform.
+
 From `desktop/`:
 
 ```sh

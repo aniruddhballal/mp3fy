@@ -16,7 +16,7 @@ import { flushAppState, loadAppState, saveAppState, onWrappedHistoryChanged, com
 import { platformDefaults } from './platformDefaults';
 import { handleWindowsInstallerEvent } from './windowsInstaller';
 
-const installerEvent = handleWindowsInstallerEvent(process.platform, process.argv, process.execPath, () => app.quit());
+const installerEvent = handleWindowsInstallerEvent(process.platform, process.argv, process.execPath, () => app.quit(), undefined, app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : undefined);
 if (useSoftwareRendering(process.platform, existsSync('/proc/driver/nvidia/version'))) app.disableHardwareAcceleration();
 const ownsProfile = !installerEvent && app.requestSingleInstanceLock();
 if (!ownsProfile && !installerEvent) app.quit();
@@ -74,6 +74,7 @@ function cloud() {
 
 const createWindow = () => {
   const window = new BrowserWindow({
+    icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(app.getAppPath(), 'assets/icon.png'),
     width: 1200,
     height: 800,
     minWidth: 900,

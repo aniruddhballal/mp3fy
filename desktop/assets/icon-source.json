@@ -1,0 +1,10 @@
+{
+    "source":  "assets/android-icon-foreground.png",
+    "sourceSha256":  "b00f123af6f6ec034ff6012ed4804ec4ae898e277a6bf77b7da40c9fecc39bba",
+    "background":  "#FFFFFF",
+    "files":  {
+                  "icon.png":  "fe387d14625f760f37a2157437cebbeb9da28a27277bca196a0a74942066be84",
+                  "icon.ico":  "e0274b6d7361359727a14655f9be088a93b4bc2036cf2e8569f519761ac981a5",
+                  "icon.icns":  "e93fb28516d0610ef3102f612a3d4f1fece8263e3dd7b815fc917de106bb17c4"
+              }
+}

@@ -1,7 +1,7 @@
 {
   "name": "mp3fy-desktop",
   "productName": "mp3fy",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Desktop companion for the mp3fy local music player",
   "author": "mp3fy",
   "private": true,

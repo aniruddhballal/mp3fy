@@ -3,6 +3,27 @@ import { EventEmitter } from 'node:events';
 import type { spawn } from 'node:child_process';
 import test from 'node:test';
 import { handleWindowsInstallerEvent } from '../src/windowsInstaller';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+test('Windows install and update replace the cached uninstall icon with the bundled logo', { skip: process.platform !== 'win32' }, async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mp3fy-installer-icon-'));
+  try {
+    const appFolder = path.join(root, 'app-0.1.5');
+    await mkdir(appFolder);
+    const source = path.resolve(import.meta.dirname, '../assets/icon.ico');
+    const bytes = await readFile(source);
+    for (const event of ['--squirrel-install', '--squirrel-updated']) {
+      await writeFile(path.join(root, 'app.ico'), 'previous icon');
+      const child = new EventEmitter();
+      const launch = (() => child) as typeof spawn;
+      assert.equal(handleWindowsInstallerEvent('win32', ['app', event], path.join(appFolder, 'mp3fy.exe'), () => {}, launch, source), true);
+      assert.deepEqual(await readFile(path.join(root, 'app.ico')), bytes);
+      child.emit('close', 0);
+    }
+  } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+});
 
 test('Windows install/update/remove manage shortcuts and quit only after Update.exe finishes', () => {
   for (const event of ['install', 'updated', 'uninstall']) {
