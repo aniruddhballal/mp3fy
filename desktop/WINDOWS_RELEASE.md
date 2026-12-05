@@ -1,5 +1,17 @@
 # Windows desktop releases
 
+## Desktop 0.1.7: period-aware Since labels
+
+The Wrapped summary now scopes **Since** to the selected calendar period instead of always passing the earliest all-time date to every tab. Today uses today, This Week uses Monday, This Month uses the 1st, and This Year uses 1 January, bounded by the actual first recorded listening day if history started later. All Time keeps the first recorded day. Thus, on 5 December 2026, history beginning 24 October 2026 shows 5 December for Today, 30 November for This Week, 1 December for This Month, and 24 October for This Year and All Time. Future years use their own start. Empty calendar periods retain their calendar boundary; undated all-time history does not invent a date.
+
+Source commit `a609b20` adds a read-only period-start helper, memoizes the selected label with the selected data, and includes unit tests for the initial tracking period, later years, cross-year Monday weeks, leap months, empty/undated histories, and zero-listening entries. A production-app regression reproduced the old failure on 0.1.6 by switching from All Time to Today. Android version 1.7.8/versionCode 86 and its APK remain unchanged.
+
+The Windows installer is `desktop/out/make/squirrel.windows/x64/mp3fy-0.1.7 Setup.exe`. Builds on all desktop platforms share the same period-label code; Linux/macOS packages were not built here.
+
+Verified release: both TypeScript checks, all 93 desktop host tests, all 62 Android host tests, and the three production Wrapped integration checks passed. Installation exited with code 0, and the installed executable reports 0.1.7. The real Windows profile displayed the expected date on each of the five tabs, then returned to the same all-time date and total. The encrypted connection and sync device identity were retained, cold-launch automatic sync succeeded, and the merged external backup was saved and read back. Playback restored paused. Temporary test profiles were removed; no phone update was performed.
+
+Installer SHA-256: `7e260cb70e3af888f2105c19929d59c3d5e474cf4d329b994d956b457fd88ec6`. Packaged from committed source `a609b20`; installers remain ignored build artifacts rather than a separate binary commit.
+
 ## Desktop 0.1.6: consistent Wrapped dates
 
 Wrapped's **Since** and **Best days** dates now use **D Month YYYY** on Windows, Linux, and macOS, matching the existing Ubuntu presentation. For example, `Since 24 10 2026` becomes `Since 24 October 2026`. The formatter previously branched on Linux and returned numeric dates everywhere else. The fix removes that platform restriction and the dashboard's formatting-only platform prop. Stored calendar keys, statistics, period boundaries, and sync contributions are unchanged.
