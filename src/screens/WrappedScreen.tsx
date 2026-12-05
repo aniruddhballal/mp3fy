@@ -5,6 +5,7 @@ import { APP_VERSION } from '../config/appVersion';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { getLastVerifiedWrappedBackup } from '../features/wrapped/wrappedBackup';
 import type { Track } from '../types/domain';
+import { wrappedSincePeriod, wrappedStartDateLabel } from '../features/wrapped/wrappedDates';
 
 const TABS: { key: WrappedPeriod; label: string }[] = [
   { key: 'day', label: 'DAY' },
@@ -22,14 +23,6 @@ function durationLabel(milliseconds: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ${minutes % 60}m`;
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-}
-
-function startDateLabel(period: string): string {
-  const [year, month, date] = period.split('-').map(Number);
-  const monthName = new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long' });
-  if (!date) return `${monthName} ${year}`;
-  const suffix = date % 100 >= 11 && date % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][date % 10] ?? 'th';
-  return `${date}${suffix} ${monthName} ${year}`;
 }
 
 function periodLabel(period: WrappedPeriod, key: string): string {
@@ -90,6 +83,7 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
         : period === 'year' ? today.slice(0, 4) : '*';
   const key = selectedKey ?? currentKey;
   const selectedIndex = availableKeys.indexOf(key);
+  const sincePeriod = wrappedSincePeriod(period, key, startPeriod);
 
   useEffect(() => {
     let live = true;
@@ -158,7 +152,7 @@ export function WrappedScreen({ revision, tracks, onBack, onSaveBackup }: {
 
       {error ? <View style={styles.messageCard}><Text style={styles.messageTitle}>Could not load your listening history.</Text><Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View> : !summary || loadedKey !== `${period}:${key}` ? <View style={styles.loading}><ActivityIndicator color="#000000" /><Text style={styles.loadingText}>Loading your Wrapped...</Text></View> : <>
         <View style={styles.hero}>
-          {startPeriod ? <Text style={styles.heroStartDate}>Since {startDateLabel(startPeriod)}</Text> : null}
+          {sincePeriod ? <Text style={styles.heroStartDate}>Since {wrappedStartDateLabel(sincePeriod)}</Text> : null}
           <View style={styles.heroStats}>
             <Text style={styles.heroStat}>{summary.totalPlays} plays</Text>
             <Text style={styles.heroStat}>{summary.songCount} songs</Text>

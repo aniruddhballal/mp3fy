@@ -88,7 +88,7 @@ Open **Queue** from the home screen, a folder's song list, or the full player wh
 
 The full-screen player has a **LYRICS** action beside the current song title. Lyrics are fetched from LRCLIB only after the user taps it, and only for the current track. Synced LRC lines follow playback time and scroll automatically, including when opened partway through a song. Tap a synced line to seek to it; playback stays paused or playing as it was. Plain lyrics, instrumental tracks, missing results, and network failures each have a dedicated fallback state. Lyrics are not fetched for queued or background tracks.
 
-The current Android release is version `1.7.8` (`versionCode` `86`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
+The current Android release is version `1.7.9` (`versionCode` `87`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
 
 ## Optional cross-device sync
 
@@ -107,6 +107,8 @@ Each song is identified by a SHA-256 hash of its normalized MP3 filename, so cop
 Stats are stored locally in SQLite as per-track totals rather than a growing log of every playback event. Current Android code retains day, week, month, and year rankings indefinitely, alongside all-time totals; it has no date-based expiry. Older releases discarded some past daily and monthly detail. Surviving totals and broader rankings remain useful, but missing per-song daily records cannot reliably be reconstructed. The desktop importer preserves these legacy aggregates and can recover a missing monthly ranking only when the remaining aggregates reconcile exactly. One small total per day and month is also retained for annual milestones. These records do not modify MP3 files.
 
 On every desktop platform, Wrapped's **Since** line and **Best days** rankings use spelled-out month names, such as **Since 24 October 2026** and **3 December 2026**. This display format does not change stored dates or listening statistics.
+
+Android 1.7.9 also uses **D Month YYYY** for **Since**, matching desktop. Its date follows the selected day, Monday-based week, month, or year, bounded by when listening history began. All time keeps the history start. Historical Prev/Next navigation uses the selected historical period rather than today's date. Legacy histories with only a retained month keep their month-level precision instead of inventing a first listening day. These label calculations do not change statistics, backups, or sync credentials.
 
 Wrapped requires one backup folder before the app can be used. It keeps a single `mp3fy-wrapped.json` in that folder; the file survives uninstalling the app. On a fresh install, select the same folder and mp3fy automatically imports the existing JSON before playback can begin. New listening is then written back to that same file automatically, within about a minute and when the app goes to the background. The **Save Backup** button records current listening, saves a fresh snapshot, and reads the file back to verify it; the displayed time is the snapshot time. A first-time folder remains empty until Wrapped history is recorded or a manual backup is saved. The internal SQLite database is the live working store while the app is installed; the required JSON is its portable reinstall backup.
 
