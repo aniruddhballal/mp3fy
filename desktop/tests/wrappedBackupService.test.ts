@@ -15,7 +15,8 @@ test('folder is remembered, manual saves overwrite one verified file, and schedu
     const settings = path.join(root, 'profile', 'mp3fy-backup-settings.json');
     let state = recordListening(EMPTY_WRAPPED_STATE, track, 30, '2026-12-03', true);
     let reads = 0;
-    const service = new WrappedBackupService(settings, async () => { reads++; return state; }, async () => {}, () => {}, 10);
+    let onSaved = () => {};
+    const service = new WrappedBackupService(settings, async () => { reads++; return state; }, async () => {}, () => onSaved(), 10);
     assert.equal((await service.getStatus()).folder, null);
     await service.configure(folder);
     const destination = path.join(folder, BACKUP_FILENAME);
@@ -31,11 +32,15 @@ test('folder is remembered, manual saves overwrite one verified file, and schedu
     const reopened = new WrappedBackupService(settings, async () => state, async () => {});
     assert.equal((await reopened.getStatus()).folder, folder);
     assert.ok((await reopened.getStatus()).lastSavedAt);
-    state = recordListening(state, track, 5, '2026-12-03'); service.schedule();
-    for (let i = 0; i < 100; i++) {
-      if (parseWrappedBackup(await readFile(destination, 'utf8')).trackTotals[track.path].listeningSeconds === 50) break;
-      await new Promise(resolve => setTimeout(resolve, 5));
-    }
+    // Await the actual completion notification, rather than assuming a verified
+    // disk write will finish inside a fixed 500 ms polling budget on Windows.
+    await new Promise<void>((resolve, reject) => {
+      const deadline = setTimeout(() => reject(new Error('Scheduled backup did not finish')), 10000);
+      onSaved = () => { clearTimeout(deadline); resolve(); };
+      state = recordListening(state, track, 5, '2026-12-03');
+      service.schedule();
+    });
+    assert.equal((await service.getStatus()).error, null);
     assert.equal(parseWrappedBackup(await readFile(destination, 'utf8')).trackTotals[track.path].listeningSeconds, 50);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
