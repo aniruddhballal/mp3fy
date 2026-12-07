@@ -103,16 +103,20 @@ The x86-64 installer is `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`; a 
 For the current desktop package version, install with:
 
 ```sh
-sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.3_amd64.deb
+sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.7_amd64.deb
 mp3fy-desktop
 ```
 
 The `.deb` registers **mp3fy** in the application menu and installs the sandbox helper with its required permissions. A ZIP or `npm start` does not perform that system installation.
 
+A per-user Ubuntu installation can instead keep a standalone packaged copy under `~/.local/share/mp3fy-app/releases/<version>/`, with `current` pointing to the active release and a launcher at `~/.local/share/applications/mp3fy.desktop`. This route registers **mp3fy** in Applications without administrator access or a dependency on the repository/build folder. The verified 0.1.7 Ubuntu installation uses this layout and retains the existing `~/.config/mp3fy/` profile, encrypted sync connection, and external backup destination.
+
+To update that per-user installation, close mp3fy, build the new package, copy it into a new version directory, and update `current`. Editing source or installing a `.deb` does not replace a separate user-local copy; its launcher takes precedence and must be updated or deliberately replaced when switching installation methods.
+
 Source changes do not automatically update an installed app. Save a Wrapped backup, close existing mp3fy instances, rebuild with `npm run make:ubuntu`, and install the resulting `.deb`. If rebuilding the same package version, explicitly reinstall it:
 
 ```sh
-sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.3_amd64.deb
+sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.7_amd64.deb
 ```
 
 Do not assume an older checked-in installer includes current source changes. During development, renderer edits usually reload automatically; restart `npm start` after main/preload or storage changes so the updated processes are actually running.
