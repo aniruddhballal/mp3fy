@@ -7,6 +7,10 @@ An isolated playback regression confirmed that the installed Chromium runtime re
 The GNOME-only fallback uses an event-driven Mutter idle watch while playback is audible. It reads the existing idle/lock settings, respects other idle inhibitors, and asks GNOME to lock or blank when the configured deadline is reached. It does not change system preferences, simulate activity, remove other applications' inhibitors, pause audio, or force machine suspend. Tests cover policy changes, disabled locking/idle, lock delays, other inhibitors, helper lifecycle, and the real Mutter callback while audio advances. The integration probe replaces lock activation with a recorder so automated tests do not lock the developer's desktop.
 
 
+Version 0.1.8 was installed in place through Ubuntu administrator authentication. The installed helper starts during audible playback and stops on pause; audio progresses while it runs. The existing library and encrypted sync credential were preserved, the external backup reports no error, and the root-owned sandbox helper remains in place. Desktop typecheck passed; 95 host tests and 12 production integration tests passed, with one Windows-specific test skipped in each suite. A full unattended five-minute lock cycle was not forced during the active desktop session.
+
+Installer SHA-256: `4de33338b7fe9840ca8ee8a14a72177204dac6c6c2556e4806101e56ed2b7e83`. Packaged source: `c872140`. Android source, release identifiers, and APK were unchanged.
+
 ## Desktop 0.1.7: system installation and GNOME launch verified
 
 On 7 December 2026, the current shared desktop source was packaged for Ubuntu x86-64. The first user-local unpacked installation passed terminal-based tests but failed when opened from GNOME search: the journal reported that its user-owned `chrome-sandbox` did not meet the required root ownership and mode `4755`. The terminal environment did not reproduce GNOME's sandbox restriction.
