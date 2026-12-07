@@ -103,7 +103,7 @@ The x86-64 installer is `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`; a 
 For the current desktop package version, install with:
 
 ```sh
-sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.7_amd64.deb
+sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.8_amd64.deb
 mp3fy-desktop
 ```
 
@@ -114,7 +114,7 @@ Use the Debian installation for Ubuntu application-menu launches. A user-owned u
 Source changes do not automatically update an installed app. Save a Wrapped backup, close existing mp3fy instances, rebuild with `npm run make:ubuntu`, and install the resulting `.deb`. If rebuilding the same package version, explicitly reinstall it:
 
 ```sh
-sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.7_amd64.deb
+sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.8_amd64.deb
 ```
 
 Do not assume an older checked-in installer includes current source changes. During development, renderer edits usually reload automatically; restart `npm start` after main/preload or storage changes so the updated processes are actually running.
@@ -177,6 +177,10 @@ MP3FY_TEST_APP="$PWD/out/mp3fy-linux-x64/mp3fy" npm run test:e2e
 ```
 
 Before declaring a platform release fully tested, also exercise audible playback, folder selection, playlist editing, seeking, lyrics, external backup failure/recovery, and OS media keys. Automated tests alone do not establish hardware/media-key behavior.
+
+## Ubuntu idle locking during music
+
+On GNOME, audio continues while Ubuntu blanks/locks the display using the configured idle policy. The Linux Chromium runtime can also suspend the X11 screensaver for audio-only playback, even when its GNOME inhibitor only requests protection from machine suspend. mp3fy therefore runs a small event-driven GNOME idle helper while audio is audible. It watches Mutter's actual keyboard/mouse idle counter, reads the current session idle timeout, lock-enabled/lock-delay and lockdown settings, and requests GNOME locking (or blanking when locking is disabled) when due. Other applications' intentional idle inhibitors are respected. No global power settings or input events are changed; the audio engine stays running. The helper stops on pause/close and does not run on Windows, macOS, or non-GNOME desktops. Debian packaging includes the `python3-gi` dependency.
 
 ## Optional private sync
 

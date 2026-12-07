@@ -14,7 +14,7 @@ const config: ForgeConfig = {
     // Validate cached archives without fetching SHASUMS256.txt on every build.
     download: { checksums: JSON.parse(readFileSync(require.resolve('electron/checksums.json'), 'utf8')) },
     icon: path.resolve(__dirname, 'assets/icon'),
-    extraResource: [path.resolve(__dirname, 'assets/icon.png'), path.resolve(__dirname, 'assets/icon.ico')],
+    extraResource: [path.resolve(__dirname, 'assets/icon.png'), path.resolve(__dirname, 'assets/icon.ico'), path.resolve(__dirname, 'assets/gnome-idle-guard.py')],
   },
   makers: [
     new MakerSquirrel({
@@ -33,6 +33,7 @@ const config: ForgeConfig = {
         maintainer: 'mp3fy',
         categories: ['AudioVideo', 'Audio'],
         section: 'sound',
+        depends: ['python3-gi'],
         desktopTemplate: path.resolve(__dirname, 'assets/linux-desktop.ejs'),
         icon: path.resolve(__dirname, 'assets/icon.png'),
       },

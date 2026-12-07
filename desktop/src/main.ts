@@ -1,3 +1,4 @@
+import { createGnomeIdleGuard } from './gnomeIdleGuard';
 import { DesktopCloudSync } from './cloud/service';
 import { WrappedBackupService } from './storage/wrappedBackup';
 import { importWrappedHistory } from './wrapped/importHistory';
@@ -87,6 +88,11 @@ const createWindow = () => {
     },
   });
   mainWindow = window;
+  // Chromium's Linux audio wake lock also suspends the X11 screensaver.
+  // Follow GNOME's existing idle policy without touching playback or settings.
+  const idleGuard = createGnomeIdleGuard(process.platform, process.env.XDG_CURRENT_DESKTOP ?? '', app.isPackaged ? path.join(process.resourcesPath, 'gnome-idle-guard.py') : path.join(app.getAppPath(), 'assets/gnome-idle-guard.py'));
+  window.webContents.on('audio-state-changed', event => idleGuard.setAudible(event.audible));
+  window.once('closed', () => idleGuard.stop());
 
   window.once('ready-to-show', () => window.show());
 

@@ -73,7 +73,7 @@ test('Windows ICO and macOS ICNS contain complete native resolutions of the shar
 
 test('desktop packager and installers use the shared native icons', async () => {
   assert.equal(config.packagerConfig?.icon, path.join(assets, 'icon'));
-  assert.deepEqual(config.packagerConfig?.extraResource, [path.join(assets, 'icon.png'), path.join(assets, 'icon.ico')]);
+  assert.deepEqual(config.packagerConfig?.extraResource, [path.join(assets, 'icon.png'), path.join(assets, 'icon.ico'), path.join(assets, 'gnome-idle-guard.py')]);
   const squirrel = config.makers?.find(maker => maker instanceof MakerSquirrel) as MakerSquirrel;
   await squirrel.prepareConfig('x64');
   assert.equal(squirrel.config.setupIcon, path.join(assets, 'icon.ico'));

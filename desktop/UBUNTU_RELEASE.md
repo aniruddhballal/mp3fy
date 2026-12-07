@@ -1,5 +1,12 @@
 # Ubuntu desktop releases
 
+## Desktop 0.1.8: GNOME idle policy during audio playback
+
+An isolated playback regression confirmed that the installed Chromium runtime requests X11 screensaver suspension during audio-only playback, despite requesting only GNOME's machine-suspend inhibitor (flag 4). A newer stable Electron runtime reproduced the same native request, so the existing Electron dependency was retained rather than shipping an ineffective runtime upgrade.
+
+The GNOME-only fallback uses an event-driven Mutter idle watch while playback is audible. It reads the existing idle/lock settings, respects other idle inhibitors, and asks GNOME to lock or blank when the configured deadline is reached. It does not change system preferences, simulate activity, remove other applications' inhibitors, pause audio, or force machine suspend. Tests cover policy changes, disabled locking/idle, lock delays, other inhibitors, helper lifecycle, and the real Mutter callback while audio advances. The integration probe replaces lock activation with a recorder so automated tests do not lock the developer's desktop.
+
+
 ## Desktop 0.1.7: system installation and GNOME launch verified
 
 On 7 December 2026, the current shared desktop source was packaged for Ubuntu x86-64. The first user-local unpacked installation passed terminal-based tests but failed when opened from GNOME search: the journal reported that its user-owned `chrome-sandbox` did not meet the required root ownership and mode `4755`. The terminal environment did not reproduce GNOME's sandbox restriction.
