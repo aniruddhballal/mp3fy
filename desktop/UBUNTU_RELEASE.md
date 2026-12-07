@@ -1,14 +1,18 @@
 # Ubuntu desktop releases
 
-## Desktop 0.1.7: installed and verified on Ubuntu
+## Desktop 0.1.7: system installation and GNOME launch verified
 
-On 7 December 2026, the current shared desktop source was packaged for Ubuntu x86-64 and installed for the current user. The standalone application lives under `~/.local/share/mp3fy-app/releases/0.1.7/`; `current` selects that release, and `~/.local/share/applications/mp3fy.desktop` registers it with the application menu. No administrator password or repository checkout is needed to launch the installed copy. This is a per-user installation, not a registered system-wide Debian package.
+On 7 December 2026, the current shared desktop source was packaged for Ubuntu x86-64. The first user-local unpacked installation passed terminal-based tests but failed when opened from GNOME search: the journal reported that its user-owned `chrome-sandbox` did not meet the required root ownership and mode `4755`. The terminal environment did not reproduce GNOME's sandbox restriction.
 
-A coherent SQLite safety backup, profile settings, encrypted connection, and external Wrapped JSON were preserved before the real-profile launch. The installed app retained its existing sync device identity and credential, all library folders, and backup destination. Live sync pulled the existing shared history; a repeated sync left the totals unchanged, and the external backup saved successfully. The existing primary key continues to work with the same backend that accepts the Windows secondary key. No credentials were printed or committed, and no connection or baseline was reinitialized.
+The durable fix was to build and install `mp3fy-desktop_0.1.7_amd64.deb` through Ubuntu administrator authentication. The installed helper at `/usr/lib/mp3fy-desktop/chrome-sandbox` is root-owned with mode `4755`. The old user-local launcher and unpacked copy were removed, leaving the system entry `/usr/share/applications/mp3fy-desktop.desktop` and command `/usr/bin/mp3fy-desktop`. Sandboxing remains enabled.
 
-Validation: desktop typecheck passed; 92 desktop host tests and 11 installed-production integration tests passed, with one Windows-specific check skipped in each suite. `desktop-file-validate` passed, GNOME/Gio recognized the entry as visible, and the installed ASAR reports version 0.1.7. The application was launched through its registered desktop entry. A fresh backup is retained outside the repo. Android source/version/APK were unchanged.
+The exact user workflow was verified: open GNOME overview, type **mp3fy**, and press Enter. GNOME started the system-installed app in its own application scope, its window appeared, and the previous sandbox fatal error did not recur. This verification uses the GNOME launch context, not just a terminal process.
 
-See [desktop installation and updates](README.md#ubuntu-packaging-and-updates) for the distinction between per-user and Debian installations. The 0.1.2 notes below are historical and do not describe the current feature set or installation status.
+A coherent SQLite safety backup, settings, encrypted connection, and external Wrapped JSON were preserved before installation. The existing profile, sync identity, credential, library folders, and backup destination were retained. Live shared sync and an unchanged repeated sync were verified, and the external backup saved successfully. The Windows secondary credential accesses the same backend as the Ubuntu/Android primary credential; no baseline was reset.
+
+Desktop typecheck passed; 92 desktop host tests and 11 production integration tests passed, with one Windows-specific check skipped in each suite. The packaged ASAR and installed Debian package report 0.1.7. The generated Debian installer remains an ignored build artifact. Android source/version/APK were unchanged.
+
+See [desktop installation and updates](README.md#ubuntu-packaging-and-updates). The 0.1.2 notes below are historical.
 
 ## Desktop 0.1.2 (historical)
 
