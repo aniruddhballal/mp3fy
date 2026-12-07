@@ -33,6 +33,7 @@ const config: ForgeConfig = {
         maintainer: 'mp3fy',
         categories: ['AudioVideo', 'Audio'],
         section: 'sound',
+        desktopTemplate: path.resolve(__dirname, 'assets/linux-desktop.ejs'),
         icon: path.resolve(__dirname, 'assets/icon.png'),
       },
     }, ['linux']),

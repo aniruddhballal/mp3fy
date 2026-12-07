@@ -81,4 +81,6 @@ test('desktop packager and installers use the shared native icons', async () => 
   const deb = config.makers?.find(maker => maker instanceof MakerDeb) as MakerDeb;
   await deb.prepareConfig('x64');
   assert.equal(deb.config.options?.icon, path.join(assets, 'icon.png'));
+  assert.equal(deb.config.options?.desktopTemplate, path.join(assets, 'linux-desktop.ejs'));
+  assert.match(readFileSync(deb.config.options!.desktopTemplate!, 'utf8'), /^StartupWMClass=mp3fy$/m);
 });
