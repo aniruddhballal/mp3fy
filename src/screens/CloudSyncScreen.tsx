@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import {
   syncCloud,
   type CloudStatus,
 } from '../features/sync/cloudSync';
+import { lastSyncLabel, watchSyncStatus } from '../../shared/cloud-sync/relativeTime';
 import type { JoinMode } from '../../shared/cloud-sync/protocol';
 
 export function CloudSyncScreen({
@@ -25,6 +27,7 @@ export function CloudSyncScreen({
   onBack: () => void;
   beforeSync: () => Promise<void>;
 }) {
+  const [now, setNow] = useState(Date.now);
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const [url, setUrl] = useState(''),
     [key, setKey] = useState(''),
@@ -41,11 +44,18 @@ export function CloudSyncScreen({
       })
       .catch((cause) => setError(String(cause)));
   }, []);
+  useEffect(() => {
+    const watcher = watchSyncStatus(cloudStatus, setStatus, setNow);
+    watcher.setActive(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', state => watcher.setActive(state === 'active'));
+    return () => { subscription.remove(); watcher.dispose(); };
+  }, []);
   const run = async (action: () => Promise<CloudStatus>) => {
     setBusy(true);
     setError('');
     try {
       setStatus(await action());
+      setNow(Date.now());
       setKey('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -63,10 +73,6 @@ export function CloudSyncScreen({
       <Text style={[s.buttonText, secondary && s.secondaryText]}>{label}</Text>
     </Pressable>
   );
-  const date = status?.lastSyncedAt ? new Date(status.lastSyncedAt) : null;
-  const stamp = date
-    ? `${String(date.getDate()).padStart(2, '0')} ${String(date.getMonth() + 1).padStart(2, '0')} ${date.getFullYear()} · ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-    : '';
   return (
     <View style={s.screen}>
       <ScreenHeader right={button('BACK', onBack, true)} />
@@ -119,7 +125,7 @@ export function CloudSyncScreen({
             <Text selectable style={s.copy}>
               {status.url}
             </Text>
-            <Text style={s.copy}>{stamp ? `Last synced ${stamp}` : 'Not synced yet'}</Text>
+            <Text style={s.copy}>{lastSyncLabel(status.lastSyncedAt, now)}</Text>
             {!status.linked ? (
               <View style={s.choices}>
                 <Text style={s.label}>LINK EXISTING HISTORY ONCE</Text>

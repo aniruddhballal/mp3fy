@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { mkdtemp, rm } = require('node:fs/promises');
+const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
@@ -26,5 +26,25 @@ test('Sync is opt-in, exposes a private setup form, and leaves normal navigation
     await running.evaluate(`[...document.querySelectorAll('.nav-item')].find(button=>button.textContent==='HOME').click()`);
     await until(() => running.evaluate(`!document.querySelector('.cloud-sync-panel')`), 'return to library');
     assert.equal((await running.evaluate('window.mp3fyDesktop.cloudStatus()')).configured, false);
+  } finally { await running?.stop(); await rm(profile, { recursive: true, force: true }); }
+});
+
+
+test('configured Sync shows relative age and refreshes it on focus', { timeout: 60000 }, async () => {
+  const profile = await mkdtemp(path.join(tmpdir(), 'mp3fy-sync-age-')); let running;
+  const timestamp = new Date(Date.now() - 5 * 60000).toISOString();
+  try {
+    await writeFile(path.join(profile, 'mp3fy-desktop-state.json'), JSON.stringify({
+      selectedFolderPaths: [], cachedTracks: [], playlists: [], playback: null,
+      cloudSync: { version: 1, deviceId: 'relative-age-fixture', own: {}, materialized: {}, linked: false, serverUrl: 'https://sync.example.test', lastSyncedAt: timestamp },
+    }));
+    running = await launch(profile);
+    await running.evaluate(`window.mp3fyDesktop.configureCloud({url:'https://sync.example.test',key:'x'.repeat(32),deviceName:'Test desktop'})`);
+    await running.evaluate(`[...document.querySelectorAll('.nav-item')].find(button=>button.textContent==='SYNC').click()`);
+    await until(() => running.evaluate(`document.querySelector('.cloud-sync-panel')?.textContent.includes('Last synced 5 mins ago')`), 'relative sync label');
+    await running.evaluate(`window.__realNow=Date.now;Date.now=()=>window.__realNow()+2*60000;window.dispatchEvent(new Event('focus'))`);
+    await until(() => running.evaluate(`document.querySelector('.cloud-sync-panel')?.textContent.includes('Last synced 7 mins ago')`), 'relative age after foreground refresh');
+    await running.evaluate(`Date.now=window.__realNow`);
+    assert.equal((await running.evaluate('window.mp3fyDesktop.cloudStatus()')).lastSyncedAt, timestamp, 'display changes must not rewrite the stored timestamp');
   } finally { await running?.stop(); await rm(profile, { recursive: true, force: true }); }
 });

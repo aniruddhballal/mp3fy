@@ -88,7 +88,7 @@ Open **Queue** from the home screen, a folder's song list, or the full player wh
 
 The full-screen player has a **LYRICS** action beside the current song title. Lyrics are fetched from LRCLIB only after the user taps it, and only for the current track. Synced LRC lines follow playback time and scroll automatically, including when opened partway through a song. Tap a synced line to seek to it; playback stays paused or playing as it was. Plain lyrics, instrumental tracks, missing results, and network failures each have a dedicated fallback state. Lyrics are not fetched for queued or background tracks.
 
-The current Android release is version `1.7.10` (`versionCode` `88`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
+The current Android release is version `1.7.11` (`versionCode` `89`). APK files keep the stable build filename `app-release.apk`; release identity is maintained internally in `app.json`. A copy of the verified optimized release is checked in at the project root as `mp3fy.apk`.
 
 ## Optional cross-device sync
 
@@ -109,6 +109,8 @@ Stats are stored locally in SQLite as per-track totals rather than a growing log
 On every desktop platform, Wrapped's **Since** line and **Best days** rankings use spelled-out month names, such as **Since 24 October 2026** and **3 December 2026**. This display format does not change stored dates or listening statistics.
 
 Android 1.7.9 also uses **D Month YYYY** for **Since**, matching desktop. Its date follows the selected day, Monday-based week, month, or year, bounded by when listening history began. All time keeps the history start. Historical Prev/Next navigation uses the selected historical period rather than today's date. Legacy histories with only a retained month keep their month-level precision instead of inventing a first listening day. These label calculations do not change statistics, backups, or sync credentials.
+
+Android and desktop Sync screens show the time since the last successful sync (for example, **Last synced 5 mins ago**). The label refreshes while the screen is visible and when returning to it, including automatic syncs. Exact timestamps remain stored for compatibility; refreshing the label does not send a cloud request.
 
 Android 1.7.10 keeps loaded playlist items stable and applies filename/title/shuffle/listed order as a separate native index permutation. Selecting a song in an unchanged queue seeks directly to its loaded item; loading a different queue uses a batched native transaction. Order changes preserve the current song and listening position, and rapid toggle requests advance from the latest requested mode. Existing URI-based saved queues remain compatible. Native next/previous and background playback follow the same order as the app's queue.
 

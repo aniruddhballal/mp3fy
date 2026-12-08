@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { CloudStatus } from '../cloud/service';
 import type { JoinMode } from '../../../shared/cloud-sync/protocol';
-import { displayTimestamp } from './datePresentation';
+import { lastSyncLabel, watchSyncStatus } from '../../../shared/cloud-sync/relativeTime';
 export function CloudSyncPanel() {
   const api = window.mp3fyDesktop;
+  const [now, setNow] = useState(Date.now);
   const [status, setStatus] = useState<CloudStatus | null>(null),
     [url, setUrl] = useState(''),
     [key, setKey] = useState(''),
@@ -21,11 +22,26 @@ export function CloudSyncPanel() {
       })
       .catch((error) => setError(String(error)));
   }, []);
+  useEffect(() => {
+    if (!api.cloudStatus) return;
+    const watcher = watchSyncStatus(api.cloudStatus, setStatus, setNow);
+    const visibility = () => watcher.setActive(!document.hidden);
+    const focus = () => watcher.refresh();
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('focus', focus);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('focus', focus);
+      watcher.dispose();
+    };
+  }, []);
   const run = async (action: () => Promise<CloudStatus>) => {
     setBusy(true);
     setError('');
     try {
       setStatus(await action());
+      setNow(Date.now());
       setKey('');
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -87,9 +103,7 @@ export function CloudSyncPanel() {
             <strong>{status.deviceName}</strong> · {status.url}
           </p>
           <p>
-            {status.lastSyncedAt
-              ? `Last synced ${displayTimestamp(status.lastSyncedAt)}`
-              : 'Not synced yet'}
+            {lastSyncLabel(status.lastSyncedAt, now)}
           </p>
           {!status.linked ? (
             <fieldset>
