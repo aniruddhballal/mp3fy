@@ -11,7 +11,3 @@ so:
 2. check if its better to save all songs in one folder and then have json files or something that tell which song should be in which folder/playlist - that way, we can give the user the ability to edit the playlists and folders, without having to rearrange/organise the folder hierarchy that its in - renaming of playlists, changing images of playlists etc everything would be possible, if it isnt hardcoded the way it is right now. check if performance wise this is better than the current. and even now, how would i know which are the playlists ive updated on spotify -> to know which are the new set of songs to download and manually add into my folders? 
 
 3. check how to merge or add spotify wrapped data into my mp3fy wrapped for this year - 2026 - HAVE REQUESTED FOR MY WRAPPED DATA TO BE SENT TO ME OVER EMAIL VIA SPOTIFY - WHEN IT COMES ILL INCORPORATE IT YAY - DIDNT KNWO THIS WAS POSSIBLE
-
-4. theres a lag/slow action when i click on a new song, or if i change order of shuffle from A-Z to a-z to shuffle or normal order - basically any click that leads to new playing queue generation creates a lag, or has a very slow response.
-
-5. display time since last synced instead of showing the exact date-timestamp of when it was last synced. its easier to read last synced 5 mins ago, than to check last synced at 10:39 am on december 8 2026 and then check todays data and time and then calculate how recent the sync was.
