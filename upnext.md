@@ -13,3 +13,5 @@ so:
 3. check how to merge or add spotify wrapped data into my mp3fy wrapped for this year - 2026 - HAVE REQUESTED FOR MY WRAPPED DATA TO BE SENT TO ME OVER EMAIL VIA SPOTIFY - WHEN IT COMES ILL INCORPORATE IT YAY - DIDNT KNWO THIS WAS POSSIBLE
 
 4. theres a lag/slow action when i click on a new song, or if i change order of shuffle from A-Z to a-z to shuffle or normal order - basically any click that leads to new playing queue generation creates a lag, or has a very slow response.
+
+5. display time since last synced instead of showing the exact date-timestamp of when it was last synced. its easier to read last synced 5 mins ago, than to check last synced at 10:39 am on december 8 2026 and then check todays data and time and then calculate how recent the sync was.
