@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { mkdtemp, rm, writeFile } = require('node:fs/promises');
+const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
@@ -34,10 +34,13 @@ test('configured Sync shows relative age and refreshes it on focus', { timeout: 
   const profile = await mkdtemp(path.join(tmpdir(), 'mp3fy-sync-age-')); let running;
   const timestamp = new Date(Date.now() - 5 * 60000).toISOString();
   try {
-    await writeFile(path.join(profile, 'mp3fy-desktop-state.json'), JSON.stringify({
-      selectedFolderPaths: [], cachedTracks: [], playlists: [], playback: null,
-      cloudSync: { version: 1, deviceId: 'relative-age-fixture', own: {}, materialized: {}, linked: false, serverUrl: 'https://sync.example.test', lastSyncedAt: timestamp },
-    }));
+    require('tsx/cjs');
+    const { WrappedDatabase } = require('../../src/storage/wrappedDatabase.ts');
+    const { EMPTY_WRAPPED_STATE } = require('../../src/wrapped/wrappedState.ts');
+    const database = new WrappedDatabase(path.join(profile, 'mp3fy-wrapped.db'));
+    try {
+      database.save(EMPTY_WRAPPED_STATE, { version: 1, deviceId: 'relative-age-fixture', own: {}, materialized: {}, linked: false, serverUrl: 'https://sync.example.test', lastSyncedAt: timestamp });
+    } finally { database.close(); }
     running = await launch(profile);
     await running.evaluate(`window.mp3fyDesktop.configureCloud({url:'https://sync.example.test',key:'x'.repeat(32),deviceName:'Test desktop'})`);
     await running.evaluate(`[...document.querySelectorAll('.nav-item')].find(button=>button.textContent==='SYNC').click()`);

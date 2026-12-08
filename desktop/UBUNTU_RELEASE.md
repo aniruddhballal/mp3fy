@@ -1,5 +1,9 @@
 # Ubuntu desktop releases
 
+## Desktop 0.1.9: relative sync age
+
+The shared desktop Sync panel now shows elapsed time, such as **Last synced 5 mins ago**, using the same formatter as Android 1.7.11. It refreshes local status every 30 seconds while visible and immediately on focus/return to the foreground. Background polling stops when the panel is hidden or unmounted. Exact persisted timestamps and the sync protocol are unchanged; display refreshes do not contact the cloud. Tests cover wording boundaries, clock skew, missing timestamps, suspended timers, stale reads, and a packaged desktop screen changing from five to seven minutes after a simulated foreground clock advance.
+
 ## Desktop 0.1.8: GNOME idle policy during audio playback
 
 An isolated playback regression confirmed that the installed Chromium runtime requests X11 screensaver suspension during audio-only playback, despite requesting only GNOME's machine-suspend inhibitor (flag 4). A newer stable Electron runtime reproduced the same native request, so the existing Electron dependency was retained rather than shipping an ineffective runtime upgrade.

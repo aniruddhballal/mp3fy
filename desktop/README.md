@@ -103,7 +103,7 @@ The x86-64 installer is `out/make/deb/x64/mp3fy-desktop_<version>_amd64.deb`; a 
 For the current desktop package version, install with:
 
 ```sh
-sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.8_amd64.deb
+sudo apt install ./out/make/deb/x64/mp3fy-desktop_0.1.9_amd64.deb
 mp3fy-desktop
 ```
 
@@ -114,7 +114,7 @@ Use the Debian installation for Ubuntu application-menu launches. A user-owned u
 Source changes do not automatically update an installed app. Save a Wrapped backup, close existing mp3fy instances, rebuild with `npm run make:ubuntu`, and install the resulting `.deb`. If rebuilding the same package version, explicitly reinstall it:
 
 ```sh
-sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.8_amd64.deb
+sudo apt install --reinstall ./out/make/deb/x64/mp3fy-desktop_0.1.9_amd64.deb
 ```
 
 Do not assume an older checked-in installer includes current source changes. During development, renderer edits usually reload automatically; restart `npm start` after main/preload or storage changes so the updated processes are actually running.
