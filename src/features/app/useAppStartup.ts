@@ -7,9 +7,10 @@ import { fallbackMetadata, pruneArtworkCache } from '../../services/trackMetadat
 import { isFolder, isLibrarySnapshot, isSavedPlayback } from '../../services/libraryValidation';
 import type { Folder, RepeatMode, SavedPlayback, Track, TrackMetadata } from '../../types/domain';
 import { FOLDERS_KEY, LIBRARY_KEY } from '../library/useLibraryState';
+import { applyPlaybackQueue, type QueuePlayer } from '../playback/nativeQueue';
 import { PLAYBACK_KEY, SHUFFLE_HISTORY_KEY } from '../playback/usePlaybackPersistence';
 
-type StartupPlayer = {
+type StartupPlayer = QueuePlayer & {
   currentTime: number;
   clear: () => void;
   add: (source: { uri: string }) => void;
@@ -126,10 +127,8 @@ export function useAppStartup({ player, shuffleHistory, pendingRestorePosition, 
           : buildQueue(libraryTracks.length ? libraryTracks : [selectedTrack], selectedTrack, restoredMode, shuffleHistory.current.get(selectedTrack.folderUri)).queue;
         if (restoredMode === 'shuffle') rememberShuffle(saved.playlistId ?? selectedTrack.folderUri, nextQueue);
         const nextIndex = nextQueue.findIndex((track) => track.uri === selectedTrack.uri);
-        player.clear();
-        nextQueue.forEach((track) => player.add({ uri: track.uri }));
+        applyPlaybackQueue(player, nextQueue, nextIndex, false);
         player.loop = saved.repeatMode === 'one' ? 'single' : 'all';
-        player.skipTo(nextIndex);
         setQueue(nextQueue);
         setQueueIndex(nextIndex);
         setMode(restoredMode);

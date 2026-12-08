@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioModule.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioModule.kt
-index 992239b..a9bbc5e 100644
+index 992239b..c7a261a 100644
 --- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioModule.kt
 +++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioModule.kt
 @@ -58,6 +58,7 @@ class AudioModule : Module() {
@@ -246,7 +246,18 @@ index 992239b..a9bbc5e 100644
          }
        }
 
-@@ -855,6 +856,24 @@ class AudioModule : Module() {
+@@ -828,6 +829,10 @@ class AudioModule : Module() {
+         playlist.seekTo(seconds)
+       }.runOnQueue(Queues.MAIN)
+
++      Function("setQueue") { playlist: AudioPlaylist, sources: List<AudioSource>, index: Int, preserve: Boolean ->
++        runOnMain { playlist.setQueue(sources, index, preserve) }
++      }
++
+       Function("add") { playlist: AudioPlaylist, source: AudioSource ->
+         runOnMain {
+           playlist.add(source)
+@@ -855,6 +860,24 @@ class AudioModule : Module() {
        Function("destroy") { playlist: AudioPlaylist ->
          playlists.remove(playlist.id)
        }
@@ -391,7 +402,7 @@ index c76a9fd..8c8ae86 100644
      super.releasePlayer()
    }
 diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioPlaylist.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
-index f3536d5..f49c7d1 100644
+index f3536d5..afed80e 100644
 --- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
 +++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
 @@ -22,6 +22,7 @@ class AudioPlaylist(
@@ -402,6 +413,144 @@ index f3536d5..f49c7d1 100644
    player = ExoPlayer.Builder(context)
      .setLooper(context.mainLooper)
      .setAudioAttributes(AudioAttributes.DEFAULT, false)
+@@ -31,11 +32,12 @@ class AudioPlaylist(
+   updateInterval = updateInterval,
+   statusEventName = PLAYLIST_STATUS_UPDATE
+ ) {
+-  private var sources: MutableList<AudioSource> = initialSources.toMutableList()
++  private val ordered = OrderedPlaylist(ref)
++  private val initialSources = initialSources.toList()
+   private var currentRate = 1f
+   private var previousMediaItemIndex = 0
+
+-  val currentTrackIndex get() = ref.currentMediaItemIndex
++  val currentTrackIndex get() = ordered.currentIndex
+   val trackCount get() = ref.mediaItemCount
+
+   private var createMediaItemForSource: ((AudioSource) -> MediaItem?)? = null
+@@ -50,15 +52,20 @@ class AudioPlaylist(
+   }
+
+   fun loadInitialPlaylist() {
+-    val validSources = mutableListOf<AudioSource>()
+-    sources.forEach { source ->
+-      createMediaItemForSource?.invoke(source)?.let { mediaItem ->
+-        validSources.add(source)
+-        ref.addMediaItem(mediaItem)
++    if (initialSources.isNotEmpty()) setQueue(initialSources, 0, false)
++  }
++
++  fun setQueue(sources: List<AudioSource>, index: Int, preserve: Boolean) {
++    statusUpdatesSuppressed = true
++    try {
++      ordered.apply(sources, index, preserve) { source ->
++        requireNotNull(createMediaItemForSource?.invoke(source)) { "Invalid audio source" }
+       }
++      previousMediaItemIndex = currentTrackIndex
++    } finally {
++      statusUpdatesSuppressed = false
+     }
+-    sources = validSources
+-    ref.prepare()
++    sendStatusUpdate()
+   }
+
+   var loopMode: LoopMode
+@@ -77,7 +84,7 @@ class AudioPlaylist(
+     }
+
+   fun getSources(): List<AudioSource> {
+-    return sources.toList()
++    return ordered.sources
+   }
+
+   override fun onLoadingChanged(isLoading: Boolean) {
+@@ -85,7 +92,8 @@ class AudioPlaylist(
+   }
+
+   override fun onMediaItemChanged(mediaItem: MediaItem?, reason: Int) {
+-    val currentIndex = ref.currentMediaItemIndex
++    val currentIndex = currentTrackIndex
++    if (statusUpdatesSuppressed) return
+     if (currentIndex != previousMediaItemIndex) {
+       emitTrackChanged(previousMediaItemIndex, currentIndex)
+       previousMediaItemIndex = currentIndex
+@@ -108,7 +116,7 @@ class AudioPlaylist(
+     if (ref.hasNextMediaItem()) {
+       ref.seekToNextMediaItem()
+     } else if (loopMode == LoopMode.ALL && trackCount > 0) {
+-      ref.seekToDefaultPosition(0)
++      skipTo(0)
+     }
+   }
+
+@@ -116,51 +124,41 @@ class AudioPlaylist(
+     if (ref.hasPreviousMediaItem()) {
+       ref.seekToPreviousMediaItem()
+     } else if (loopMode == LoopMode.ALL && trackCount > 0) {
+-      ref.seekToDefaultPosition(trackCount - 1)
++      skipTo(trackCount - 1)
+     }
+   }
+
+   fun skipTo(index: Int) {
+     if (index !in 0..<trackCount) return
+-    ref.seekToDefaultPosition(index)
++    ref.seekToDefaultPosition(ordered.physicalIndex(index))
+   }
+
+   fun add(source: AudioSource) {
+-    val mediaItem = createMediaItemForSource?.invoke(source) ?: return
+-    sources.add(source)
+-    ref.addMediaItem(mediaItem)
+-    sendStatusUpdate(mapOf("trackCount" to trackCount))
++    val next = getSources() + source
++    setQueue(next, currentTrackIndex.coerceAtLeast(0), trackCount > 0)
+   }
+
+   fun insert(source: AudioSource, index: Int) {
+     if (index !in 0..trackCount) return
+-    val mediaItem = createMediaItemForSource?.invoke(source) ?: return
+-    sources.add(index, source)
+-    ref.addMediaItem(index, mediaItem)
+-    sendStatusUpdate(mapOf("trackCount" to trackCount))
++    val next = getSources().toMutableList().apply { add(index, source) }
++    val selected = currentTrackIndex.let { if (it >= index) it + 1 else it }.coerceAtLeast(0)
++    setQueue(next, selected, trackCount > 0)
+   }
+
+   fun remove(index: Int) {
+     if (index !in 0..<trackCount) return
+-
+-    sources.removeAt(index)
+-    ref.removeMediaItem(index)
+-
+-    sendStatusUpdate(mapOf("trackCount" to trackCount))
++    val previous = currentTrackIndex
++    val next = getSources().toMutableList().apply { removeAt(index) }
++    if (next.isEmpty()) { clear(); return }
++    val selected = (if (previous > index) previous - 1 else previous).coerceIn(next.indices)
++    setQueue(next, selected, previous != index)
+   }
+
+   fun clear() {
+     ref.pause()
+-    ref.clearMediaItems()
+-    sources.clear()
+-
+-    sendStatusUpdate(
+-      mapOf(
+-        "trackCount" to 0,
+-        "currentIndex" to 0,
+-        "playing" to false
+-      )
+-    )
++    ordered.clear()
++    previousMediaItemIndex = -1
++    sendStatusUpdate()
+   }
+
+   override fun setPlaybackRate(rate: Float) {
 diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioRecords.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioRecords.kt
 index 86880d9..8e970d8 100644
 --- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/AudioRecords.kt
@@ -417,7 +566,7 @@ index 86880d9..8e970d8 100644
 
  enum class AndroidOutputFormat(val value: String) : Enumerable {
 diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/BaseAudioPlayer.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/BaseAudioPlayer.kt
-index 149e907..d4cf070 100644
+index 149e907..f9d0f0f 100644
 --- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/BaseAudioPlayer.kt
 +++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/BaseAudioPlayer.kt
 @@ -1,12 +1,16 @@
@@ -503,7 +652,18 @@ index 149e907..d4cf070 100644
    protected fun startUpdating() {
      updateJob?.cancel()
      updateJob = flow {
-@@ -96,10 +145,19 @@ abstract class BaseAudioPlayer(
+@@ -68,7 +117,10 @@ abstract class BaseAudioPlayer(
+       .launchIn(playerScope)
+   }
+
++  protected var statusUpdatesSuppressed = false
++
+   protected fun sendStatusUpdate(map: Map<String, Any?>? = null) {
++    if (statusUpdatesSuppressed) return
+     val data = currentStatus()
+     val body = map?.let { data + it } ?: data
+     emit(statusEventName, body)
+@@ -96,10 +148,19 @@ abstract class BaseAudioPlayer(
          this@BaseAudioPlayer.onLoadingChanged(isLoading)
        }
 
@@ -523,7 +683,7 @@ index 149e907..d4cf070 100644
 
          if (justFinished) {
            intendedPlayingState = false
-@@ -162,6 +220,20 @@ abstract class BaseAudioPlayer(
+@@ -162,6 +223,20 @@ abstract class BaseAudioPlayer(
    protected open fun releasePlayer() {
      playerListener?.let { ref.removeListener(it) }
      playerScope.cancel()
@@ -544,6 +704,96 @@ index 149e907..d4cf070 100644
 +    mediaSession = buildBasicMediaSession(appContext?.reactContext ?: return, ref)
 +  }
  }
+diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/OrderedPlaylist.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/OrderedPlaylist.kt
+new file mode 100644
+index 0000000..6da862f
+--- /dev/null
++++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/OrderedPlaylist.kt
+@@ -0,0 +1,84 @@
++package expo.modules.audio
++
++import androidx.media3.common.MediaItem
++import androidx.media3.common.Player
++import androidx.media3.common.util.UnstableApi
++import androidx.media3.exoplayer.ExoPlayer
++import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
++import java.util.ArrayDeque
++
++/** Physical media items remain stable; order contains logical -> physical indices. */
++@UnstableApi
++internal class OrderedPlaylist(private val player: ExoPlayer) {
++  private var physical = mutableListOf<AudioSource>()
++  private var order = intArrayOf()
++  private var inverse = intArrayOf()
++  val currentIndex get() = inverse.getOrNull(player.currentMediaItemIndex) ?: -1
++  val sources get() = order.map { physical[it] }
++  fun physicalIndex(index: Int) = order.getOrNull(index) ?: -1
++
++  private data class Key(val uri: String?, val headers: Map<String, String>?, val name: String?)
++  private fun key(source: AudioSource) = Key(source.uri, source.headers, source.name)
++
++  fun apply(next: List<AudioSource>, index: Int, preserve: Boolean, create: (AudioSource) -> MediaItem) {
++    require(index in next.indices)
++    val current = player.currentMediaItemIndex
++    if (preserve) require(current in physical.indices && key(physical[current]) == key(next[index]))
++    val available = mutableMapOf<Key, ArrayDeque<Int>>()
++    physical.forEachIndexed { i, source ->
++      if (!preserve || i != current) available.getOrPut(key(source)) { ArrayDeque() }.add(i)
++    }
++    val matches = next.mapIndexed { i, source ->
++      if (preserve && i == index) current else available[key(source)]?.pollFirst() ?: -1
++    }
++    // Resolve every new source before mutating the live player.
++    val additions = next.filterIndexed { i, _ -> matches[i] < 0 }
++    val mediaItems = additions.map(create)
++    val retained = matches.filter { it >= 0 }.toSet()
++    if (retained.isEmpty()) {
++      physical = next.toMutableList()
++      setOrder(IntArray(next.size) { it }, publish = false)
++      player.shuffleModeEnabled = false
++      player.setMediaItems(mediaItems, index, 0L)
++    } else {
++      // Membership edits touch only removed ranges and new items, never survivors.
++      var end = physical.size
++      while (end > 0) {
++        if (end - 1 in retained) { end--; continue }
++        var begin = end - 1
++        while (begin > 0 && begin - 1 !in retained) begin--
++        player.removeMediaItems(begin, end)
++        end = begin
++      }
++      val oldToNew = mutableMapOf<Int, Int>()
++      val survivors = physical.filterIndexed { i, _ ->
++        if (i in retained) { oldToNew[i] = oldToNew.size; true } else false
++      }
++      physical = (survivors + additions).toMutableList()
++      var addedIndex = survivors.size
++      val permutation = matches.map { if (it < 0) addedIndex++ else oldToNew.getValue(it) }.toIntArray()
++      setOrder(permutation, publish = false)
++      if (mediaItems.isNotEmpty()) player.addMediaItems(mediaItems)
++      setOrder(permutation, publish = true)
++      if (!preserve) player.seekToDefaultPosition(physicalIndex(index))
++    }
++    if (!preserve && player.playbackState == Player.STATE_IDLE) player.prepare()
++  }
++
++  private fun setOrder(permutation: IntArray, publish: Boolean) {
++    order = permutation
++    inverse = IntArray(order.size)
++    order.forEachIndexed { logical, physical -> inverse[physical] = logical }
++    if (publish) {
++      player.setShuffleOrder(DefaultShuffleOrder(order, 0L))
++      player.shuffleModeEnabled = true
++    }
++  }
++
++  fun clear() {
++    physical.clear()
++    order = intArrayOf()
++    inverse = intArrayOf()
++    player.clearMediaItems()
++  }
++}
 diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
 index 196a5d5..0b0e864 100644
 --- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
@@ -1142,10 +1392,20 @@ index 18203a3..e6217e5 100644
    }
  }
 diff --git a/node_modules/expo-audio/build/AudioModule.types.d.ts b/node_modules/expo-audio/build/AudioModule.types.d.ts
-index f3ae4ee..d377808 100644
+index f3ae4ee..fd7743b 100644
 --- a/node_modules/expo-audio/build/AudioModule.types.d.ts
 +++ b/node_modules/expo-audio/build/AudioModule.types.d.ts
-@@ -433,6 +433,9 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
+@@ -413,6 +413,9 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
+      * @param seconds The position to seek to.
+      */
+     seekTo(seconds: number): Promise<void>;
++    /** Apply logical playback order in one native transaction (Android). */
++    setQueue(sources: AudioSource[], index: number, preserve: boolean): void;
++
+     /**
+      * Add a track to the end of the playlist.
+      * @param source The audio source to add.
+@@ -433,6 +436,9 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
       * Clear all tracks from the playlist.
       */
      clear(): void;
@@ -1156,10 +1416,20 @@ index f3ae4ee..d377808 100644
       * Destroy the playlist and free up resources.
       */
 diff --git a/node_modules/expo-audio/src/AudioModule.types.ts b/node_modules/expo-audio/src/AudioModule.types.ts
-index 7e75371..6f5f9b2 100644
+index 7e75371..dba55e9 100644
 --- a/node_modules/expo-audio/src/AudioModule.types.ts
 +++ b/node_modules/expo-audio/src/AudioModule.types.ts
-@@ -531,6 +531,12 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
+@@ -507,6 +507,9 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
+    */
+   seekTo(seconds: number): Promise<void>;
+
++  /** Apply logical playback order in one native transaction (Android). */
++  setQueue(sources: AudioSource[], index: number, preserve: boolean): void;
++
+   /**
+    * Add a track to the end of the playlist.
+    * @param source The audio source to add.
+@@ -531,6 +534,12 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
     */
    clear(): void;
 

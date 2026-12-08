@@ -1,14 +1,15 @@
 import { File } from 'expo-file-system';
-import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { AudioPlaylistStatus } from 'expo-audio';
 import { activateLockScreen, updateLockScreen } from '../../services/mediaControls';
 import { fallbackMetadata } from '../../services/trackMetadata';
 import type { Folder, RepeatMode, SavedPlayback, Screen, Track, TrackMetadata } from '../../types/domain';
 import type { ListeningTracker } from '../wrapped/wrappedTracker';
-import { buildQueue, buildScopedQueue, type PlaybackMode } from './playbackOrder';
+import { buildQueue, buildScopedQueue, nextPlaybackMode, type PlaybackMode } from './playbackOrder';
 import { moveUpcoming } from './queueOrder';
+import { applyPlaybackQueue, type QueuePlayer } from './nativeQueue';
 
-type PlaybackPlayer = {
+type PlaybackPlayer = QueuePlayer & {
   currentTime: number;
   currentIndex: number;
   playing: boolean;
@@ -71,10 +72,8 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
     void tracker.flush().catch(() => undefined);
     pendingRestorePosition.current = 0;
     if (restoreTimer.current) clearTimeout(restoreTimer.current);
-    player.clear();
-    nextQueue.forEach((track) => player.add({ uri: track.uri }));
+    applyPlaybackQueue(player, nextQueue, nextIndex, false);
     player.loop = nextRepeatMode === 'one' ? 'single' : 'all';
-    player.skipTo(nextIndex);
     const playback: SavedPlayback = {
       track: nextTrack,
       queueUris: nextQueue.map((track) => track.uri),
@@ -110,12 +109,7 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
     const activeNativeIndex = player.currentIndex;
     const activeQueueIndex = queue.findIndex((track) => track.uri === currentTrack?.uri);
     if (!currentTrack || activeNativeIndex < 0 || activeNativeIndex >= player.trackCount || activeQueueIndex < 0) return false;
-    for (let index = player.trackCount - 1; index >= 0; index -= 1) {
-      if (index !== activeNativeIndex) player.remove(index);
-    }
-    nextQueue.slice(0, nextIndex).forEach((track, index) => player.insert({ uri: track.uri }, index));
-    const nextTrackIndex = nextIndex;
-    nextQueue.slice(nextIndex + 1).forEach((track, index) => player.insert({ uri: track.uri }, nextTrackIndex + 1 + index));
+    applyPlaybackQueue(player, nextQueue, nextIndex, true);
     player.loop = nextRepeatMode === 'one' ? 'single' : 'all';
     setQueue(nextQueue);
     setQueueIndex(nextIndex);
@@ -202,7 +196,12 @@ export function usePlaybackController({ player, status, folders, tracks, customQ
     player.previous();
   }, [observePlayback, pendingRestorePosition, player, queue.length, restoreTimer, status.currentTime, tracker]);
 
-  const updateQueuePreference = useCallback((nextMode: PlaybackMode) => {
+  const requestedMode = useRef(mode);
+  useEffect(() => { requestedMode.current = mode; }, [mode]);
+
+  const updateQueuePreference = useCallback(() => {
+    const nextMode = nextPlaybackMode(requestedMode.current);
+    requestedMode.current = nextMode;
     if (!currentTrack) {
       setMode(nextMode);
       return;

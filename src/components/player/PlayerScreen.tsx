@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, Easing, LayoutChangeEvent, Modal, Pressabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar as SystemStatusBar } from 'react-native';
 import { fetchLyrics, LYRICS_NETWORK_ERROR_MESSAGE, type LyricsResult } from '../../features/lyrics/lyrics';
-import { nextPlaybackMode, type PlaybackMode } from '../../features/playback/playbackOrder';
+import { type PlaybackMode } from '../../features/playback/playbackOrder';
 import type { RepeatMode, Track, TrackMetadata } from '../../types/domain';
 import { ActionButton, AlbumArt, MarqueeText, QueueButton, ScreenHeader, SmallButton } from '../AppPrimitives';
 import { styles } from '../../styles/appStyles';
@@ -42,7 +42,7 @@ function PlaybackOrderButton({ mode, onPress }: { mode: PlaybackMode; onPress: (
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [styles.iconButton, styles.transportSideButton, shuffled && styles.activeIconButton, pressed && styles.pressed]}>{shuffled ? <TransportGlyph kind="shuffle" active /> : mode === 'listed' ? <TransportGlyph kind="listed" active={false} /> : <Text style={styles.orderModeText}>{mode === 'folder' ? 'A-Z' : 'a-z'}</Text>}</Pressable>;
 }
 
-export function PlayerScreen({ track, sourceName, metadata, artwork, artworkLoading, status, progress, progressWidth, mode, repeatMode, onSeek, onSeekToTime, onProgressLayout, onPrevious, onNext, onTogglePlay, onModeChange, onRepeatChange, onOpenQueue }: { track: Track; sourceName: string; metadata: TrackMetadata; artwork: string | null; artworkLoading: boolean; status: AudioPlaylistStatus; progress: number; progressWidth: number; mode: PlaybackMode; repeatMode: RepeatMode; onSeek: (event: { nativeEvent: { locationX: number } }) => void; onSeekToTime: (seconds: number) => void; onProgressLayout: (event: LayoutChangeEvent) => void; onPrevious: () => void; onNext: () => void; onTogglePlay: () => void; onModeChange: (mode: PlaybackMode) => void; onRepeatChange: (mode: RepeatMode) => void; onOpenQueue: () => void }) {
+export function PlayerScreen({ track, sourceName, metadata, artwork, artworkLoading, status, progress, progressWidth, mode, repeatMode, onSeek, onSeekToTime, onProgressLayout, onPrevious, onNext, onTogglePlay, onModeChange, onRepeatChange, onOpenQueue }: { track: Track; sourceName: string; metadata: TrackMetadata; artwork: string | null; artworkLoading: boolean; status: AudioPlaylistStatus; progress: number; progressWidth: number; mode: PlaybackMode; repeatMode: RepeatMode; onSeek: (event: { nativeEvent: { locationX: number } }) => void; onSeekToTime: (seconds: number) => void; onProgressLayout: (event: LayoutChangeEvent) => void; onPrevious: () => void; onNext: () => void; onTogglePlay: () => void; onModeChange: () => void; onRepeatChange: (mode: RepeatMode) => void; onOpenQueue: () => void }) {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsResult, setLyricsResult] = useState<LyricsResult | null>(null);
@@ -96,7 +96,7 @@ export function PlayerScreen({ track, sourceName, metadata, artwork, artworkLoad
       </View> : null}
       <Pressable accessibilityRole="adjustable" onLayout={onProgressLayout} onPress={onSeek} style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress * 100}%` }]} /></Pressable>
       <View style={styles.timeRow}><Text style={styles.timeText}>{formatTime(status.currentTime)}</Text><Text style={styles.timeText}>{formatTime(status.duration)}</Text></View>
-      <View style={styles.transportRow}><PlaybackOrderButton mode={mode} onPress={() => onModeChange(nextPlaybackMode(mode))} /><SmallButton label="|<" transport onPress={onPrevious} /><ActionButton label={status.playing ? 'PAUSE' : 'PLAY'} transport onPress={onTogglePlay} /><SmallButton label="|>" transport onPress={onNext} /><IconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeatAll'} transport accessibilityLabel={repeatMode === 'one' ? 'Repeat current song. Switch to repeat all songs' : 'Repeat all songs. Switch to repeat current song'} active={repeatMode === 'one'} onPress={() => onRepeatChange(repeatMode === 'one' ? 'all' : 'one')} /></View>
+      <View style={styles.transportRow}><PlaybackOrderButton mode={mode} onPress={onModeChange} /><SmallButton label="|<" transport onPress={onPrevious} /><ActionButton label={status.playing ? 'PAUSE' : 'PLAY'} transport onPress={onTogglePlay} /><SmallButton label="|>" transport onPress={onNext} /><IconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeatAll'} transport accessibilityLabel={repeatMode === 'one' ? 'Repeat current song. Switch to repeat all songs' : 'Repeat all songs. Switch to repeat current song'} active={repeatMode === 'one'} onPress={() => onRepeatChange(repeatMode === 'one' ? 'all' : 'one')} /></View>
       <LyricsModal visible={lyricsOpen} title={metadata.title} artist={metadata.artist} result={lyricsResult} loading={lyricsLoading} currentTime={status.currentTime} onSeekToTime={onSeekToTime} onClose={() => setLyricsOpen(false)} onRetry={() => requestLyrics()} />
     </ScrollView>
   );
